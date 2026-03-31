@@ -1,0 +1,18 @@
+Copyright (c) 2025 Kota Lohith Adithya. All Rights Reserved.
+
+This project and all associated source code, documentation, and assets are the
+intellectual property of Kota Lohith Adithya and are protected by copyright law.
+
+No part of this project may be reproduced, distributed, modified, merged,
+published, sublicensed, sold, or used in any form or by any means — electronic,
+mechanical, or otherwise — without the prior written permission of the author.
+
+This project was created as an academic capstone submission. Viewing the source
+code for educational and evaluation purposes is permitted. Any other use is
+strictly prohibited without explicit written consent from the author.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR
+OTHER LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.
+
+For permissions or inquiries, contact the author directly.

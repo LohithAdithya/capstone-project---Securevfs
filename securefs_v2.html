@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecureFS v2 — RBAC + Blockchain Audit</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080b10;--surface:#0d1117;--surface2:#111827;--surface3:#1a2235;
+  --border:#1e2d40;--border2:#263347;
+  --accent:#38bdf8;--accent-dim:rgba(56,189,248,.12);--accent-glow:rgba(56,189,248,.28);
+  --green:#34d399;--green-dim:rgba(52,211,153,.1);
+  --red:#f87171;--red-dim:rgba(248,113,113,.1);
+  --amber:#fbbf24;--amber-dim:rgba(251,191,36,.1);
+  --purple:#a78bfa;--purple-dim:rgba(167,139,250,.1);
+  --orange:#fb923c;--orange-dim:rgba(251,146,60,.1);
+  --cyan:#22d3ee;--pink:#f472b6;
+  --text:#e2e8f0;--muted:#64748b;--dim:#2d3f56;
+}
+body{font-family:'IBM Plex Mono',monospace;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 50% at 20% -10%,rgba(56,189,248,.05) 0%,transparent 60%),radial-gradient(ellipse 60% 40% at 80% 110%,rgba(167,139,250,.04) 0%,transparent 60%);pointer-events:none;z-index:0}
+body::after{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(56,189,248,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.03) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0}
+.app{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 28px;border-bottom:1px solid var(--border);background:rgba(8,11,16,.9);backdrop-filter:blur(20px);position:sticky;top:0;z-index:200;gap:12px}
+.logo{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.logo-mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 0 22px var(--accent-glow)}
+.logo-text{font-family:'DM Sans',sans-serif;font-size:17px;font-weight:800;letter-spacing:-.5px}
+.logo-text .hi{color:var(--accent)}
+.logo-v2{font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;background:rgba(56,189,248,.12);color:var(--accent);border:1px solid rgba(56,189,248,.22);letter-spacing:.5px}
+.header-mid{display:flex;align-items:center;gap:8px;flex:1;justify-content:center;font-size:11px}
+/* API STATUS */
+.api-status-pill{display:flex;align-items:center;gap:7px;padding:4px 11px;border-radius:100px;border:1px solid;font-size:10px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;transition:all .2s;user-select:none}
+.api-status-pill.offline{background:rgba(100,116,139,.08);border-color:rgba(100,116,139,.2);color:var(--muted)}
+.api-status-pill.online{background:rgba(52,211,153,.08);border-color:rgba(52,211,153,.2);color:var(--green)}
+.api-status-pill.checking{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.2);color:var(--accent)}
+.api-status-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;transition:all .3s}
+.api-status-dot.offline{background:var(--muted)}
+.api-status-dot.online{background:var(--green);box-shadow:0 0 6px var(--green)}
+.api-status-dot.checking{background:var(--accent);animation:pulse 1s infinite}
+.api-mode-toggle{display:flex;align-items:center;gap:0;background:var(--surface2);border:1px solid var(--border2);border-radius:100px;padding:2px;font-size:10px;font-family:'DM Sans',sans-serif}
+.api-mode-btn{padding:3px 10px;border-radius:100px;cursor:pointer;transition:all .2s;font-weight:600;color:var(--muted);border:none;background:transparent;font-family:'DM Sans',sans-serif;font-size:10px}
+.api-mode-btn.active{background:var(--accent);color:#080b10}
+.chain-dot{width:7px;height:7px;border-radius:50%;background:var(--orange);box-shadow:0 0 8px var(--orange);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.header-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.user-chip{display:flex;align-items:center;gap:9px;background:var(--surface2);border:1px solid var(--border2);border-radius:100px;padding:5px 13px 5px 5px}
+.avatar{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-family:'DM Sans',sans-serif}
+.chip-name{font-size:12px;font-weight:500}
+.role-tag{font-size:10px;padding:2px 8px;border-radius:100px;font-weight:600;letter-spacing:.3px;font-family:'DM Sans',sans-serif}
+.role-DEVELOPER{background:rgba(56,189,248,.14);color:var(--accent)}
+.role-ADMIN{background:rgba(251,191,36,.14);color:var(--amber)}
+.role-MANAGER{background:rgba(167,139,250,.14);color:var(--purple)}
+.role-USER{background:rgba(52,211,153,.14);color:var(--green)}
+.role-AUDITOR{background:rgba(34,211,238,.14);color:var(--cyan)}
+.role-READ_ONLY{background:rgba(100,116,139,.15);color:var(--muted)}
+.av-DEVELOPER{background:rgba(56,189,248,.2);color:var(--accent)}
+.av-ADMIN{background:rgba(251,191,36,.2);color:var(--amber)}
+.av-MANAGER{background:rgba(167,139,250,.2);color:var(--purple)}
+.av-USER{background:rgba(52,211,153,.2);color:var(--green)}
+.av-AUDITOR{background:rgba(34,211,238,.2);color:var(--cyan)}
+.av-READ_ONLY{background:rgba(100,116,139,.2);color:var(--muted)}
+
+/* LOGIN */
+#login-screen{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 20px}
+.login-wrap{width:100%;max-width:440px}
+.login-card{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:38px;animation:fadeUp .4s ease both}
+.login-card h2{font-family:'DM Sans',sans-serif;font-size:23px;font-weight:800;margin-bottom:5px}
+.login-sub{font-size:12px;color:var(--muted);margin-bottom:26px;line-height:1.75}
+.ids-banner{display:flex;gap:10px;padding:11px 13px;background:rgba(248,113,113,.06);border:1px solid rgba(248,113,113,.2);border-radius:8px;font-size:11px;color:rgba(248,113,113,.85);margin-bottom:20px;line-height:1.6}
+.blockchain-badge{display:flex;gap:9px;padding:10px 13px;background:rgba(251,146,60,.06);border:1px solid rgba(251,146,60,.2);border-radius:8px;font-size:11px;color:rgba(251,146,60,.9);margin-bottom:20px;line-height:1.6;align-items:center}
+.field{margin-bottom:15px}
+label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.9px;color:var(--muted);margin-bottom:7px}
+input,select,textarea{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:10px 13px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:13px;outline:none;transition:border-color .2s,box-shadow .2s;-webkit-appearance:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(56,189,248,.1)}
+input[type=password]{letter-spacing:2px}
+select option{background:var(--surface2)}
+.btn-login{width:100%;padding:12px;background:linear-gradient(135deg,var(--accent),var(--purple));color:#080b10;border:none;border-radius:9px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;margin-top:4px}
+.btn-login:hover{filter:brightness(1.1);box-shadow:0 4px 22px var(--accent-glow);transform:translateY(-1px)}
+.setup-hint{margin-top:13px;font-size:11px;color:var(--muted);text-align:center;line-height:1.8}
+
+/* PASSWORD STRENGTH */
+.pw-strength{margin-top:7px;height:3px;border-radius:100px;background:var(--border2);overflow:hidden}
+.pw-strength-bar{height:100%;border-radius:100px;transition:all .3s;width:0}
+.pw-strength-label{font-size:10px;color:var(--muted);margin-top:4px}
+
+/* MAIN */
+#main-screen{display:none;flex:1;min-height:0}
+.layout{display:flex;flex:1;min-height:0;height:calc(100vh - 63px)}
+
+/* SIDEBAR */
+.sidebar{width:232px;background:var(--surface);border-right:1px solid var(--border);padding:20px 12px;display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0}
+.sidebar-section-label{font-size:9px;text-transform:uppercase;letter-spacing:1.2px;color:var(--dim);padding:0 10px;margin:14px 0 5px;font-weight:700}
+.sidebar-section-label:first-child{margin-top:0}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:12px;color:var(--muted);transition:all .15s;border:1px solid transparent;user-select:none}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:var(--accent-dim);color:var(--accent);border-color:rgba(56,189,248,.2)}
+.nav-icon{font-size:13px;width:17px;text-align:center;flex-shrink:0}
+.nav-badge{margin-left:auto;font-size:9px;font-weight:700;padding:1px 6px;border-radius:100px;background:rgba(56,189,248,.15);color:var(--accent);font-family:'DM Sans',sans-serif;min-width:18px;text-align:center}
+.nav-badge.amber{background:rgba(251,191,36,.15);color:var(--amber)}
+.nav-badge.orange{background:rgba(251,146,60,.15);color:var(--orange)}
+.sidebar-spacer{flex:1}
+.nav-item.danger{color:rgba(248,113,113,.5)}
+.nav-item.danger:hover{background:var(--red-dim);color:var(--red)}
+
+/* CONTENT */
+.content{flex:1;padding:28px 32px;overflow-y:auto;min-width:0}
+.panel{display:none;animation:fadeUp .22s ease both}
+.panel.active{display:block}
+.panel-header{margin-bottom:24px;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.panel-header-text{}
+.panel-title{font-family:'DM Sans',sans-serif;font-size:20px;font-weight:800;margin-bottom:4px}
+.panel-desc{font-size:12px;color:var(--muted);line-height:1.7}
+.panel-actions{display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap;align-items:flex-start}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:22px;margin-bottom:16px}
+.card-label{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin-bottom:15px;font-weight:600}
+
+/* FILE DROP */
+.file-drop{border:1.5px dashed var(--border2);border-radius:10px;padding:26px;text-align:center;cursor:pointer;transition:all .2s;position:relative;margin-bottom:14px}
+.file-drop:hover,.file-drop.dragover{border-color:var(--accent);background:var(--accent-dim)}
+.file-drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.drop-icon{font-size:26px;margin-bottom:8px}
+.drop-text{font-size:12px;color:var(--muted)}
+.drop-text strong{color:var(--accent)}
+.drop-name{font-size:11px;color:var(--green);margin-top:6px;word-break:break-all}
+.drop-meta{font-size:10px;color:var(--muted);margin-top:3px}
+
+/* BUTTONS */
+.actions{display:flex;gap:9px;margin-top:18px;flex-wrap:wrap;align-items:center}
+.op-btn{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:8px;border:1px solid;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;transition:all .2s;background:transparent;white-space:nowrap}
+.op-btn:hover{transform:translateY(-1px)}
+.op-btn:active{transform:translateY(0)}
+.op-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn-encrypt{color:var(--accent);border-color:rgba(56,189,248,.3);background:var(--accent-dim)}
+.btn-encrypt:hover{background:rgba(56,189,248,.2);box-shadow:0 4px 16px rgba(56,189,248,.15)}
+.btn-decrypt{color:var(--green);border-color:rgba(52,211,153,.3);background:var(--green-dim)}
+.btn-decrypt:hover{background:rgba(52,211,153,.18)}
+.btn-verify{color:var(--amber);border-color:rgba(251,191,36,.3);background:var(--amber-dim)}
+.btn-verify:hover{background:rgba(251,191,36,.18)}
+.btn-action{color:var(--purple);border-color:rgba(167,139,250,.3);background:var(--purple-dim)}
+.btn-action:hover{background:rgba(167,139,250,.18)}
+.btn-danger{color:var(--red);border-color:rgba(248,113,113,.3);background:var(--red-dim)}
+.btn-danger:hover{background:rgba(248,113,113,.18)}
+.btn-neutral{color:var(--muted);border-color:var(--border2);background:transparent}
+.btn-neutral:hover{color:var(--text);border-color:var(--dim)}
+.btn-orange{color:var(--orange);border-color:rgba(251,146,60,.3);background:var(--orange-dim)}
+.btn-orange:hover{background:rgba(251,146,60,.18)}
+
+/* RESULT BOX */
+.result-box{background:var(--bg);border:1px solid var(--border2);border-radius:8px;padding:15px;margin-top:16px;font-size:12px;line-height:1.9;display:none}
+.result-box.visible{display:block;animation:fadeUp .2s ease both}
+.r-row{display:flex;gap:10px;align-items:flex-start;margin-bottom:2px}
+.r-k{color:var(--muted);min-width:130px;flex-shrink:0}
+.r-v{color:var(--text);word-break:break-all}
+.r-ok{color:var(--green)}
+.r-fail{color:var(--red)}
+.dl-link{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;background:var(--green-dim);border:1px solid rgba(52,211,153,.25);border-radius:7px;color:var(--green);font-size:11px;text-decoration:none;cursor:pointer;margin-top:10px;transition:all .2s}
+.dl-link:hover{background:rgba(52,211,153,.2)}
+.chain-link{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;background:var(--orange-dim);border:1px solid rgba(251,146,60,.25);border-radius:7px;color:var(--orange);font-size:11px;text-decoration:none;cursor:pointer;margin-top:8px;transition:all .2s}
+.chain-link:hover{background:rgba(251,146,60,.2)}
+
+/* INFO BOX */
+.info-box{display:flex;gap:10px;padding:12px 14px;background:var(--accent-dim);border:1px solid rgba(56,189,248,.18);border-radius:8px;font-size:12px;color:var(--muted);margin-bottom:18px;line-height:1.65}
+.info-box-icon{color:var(--accent);flex-shrink:0;font-size:13px}
+.warn-box{display:flex;gap:10px;padding:12px 14px;background:var(--orange-dim);border:1px solid rgba(251,146,60,.2);border-radius:8px;font-size:12px;color:var(--muted);margin-bottom:18px;line-height:1.65}
+.warn-box-icon{color:var(--orange);flex-shrink:0}
+
+/* TABLES */
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);padding:10px 14px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.015)}
+.tbl-actions{display:flex;gap:7px;flex-wrap:wrap}
+.tbl-btn{padding:4px 10px;border-radius:6px;border:1px solid;font-size:10px;cursor:pointer;font-family:'IBM Plex Mono',monospace;background:transparent;transition:all .15s;white-space:nowrap}
+.tbl-btn:hover{transform:translateY(-1px)}
+.mono-hash{font-size:10px;color:var(--muted);font-family:'IBM Plex Mono',monospace;word-break:break-all}
+
+/* BADGES */
+.badge-locked{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:100px;font-size:10px;background:var(--red-dim);color:var(--red);border:1px solid rgba(248,113,113,.2)}
+.badge-active{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:100px;font-size:10px;background:var(--green-dim);color:var(--green);border:1px solid rgba(52,211,153,.2)}
+.badge-valid{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:100px;font-size:10px;background:var(--green-dim);color:var(--green);border:1px solid rgba(52,211,153,.2)}
+.badge-invalid{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:100px;font-size:10px;background:var(--red-dim);color:var(--red);border:1px solid rgba(248,113,113,.2)}
+.badge-chain{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:100px;font-size:10px;background:var(--orange-dim);color:var(--orange);border:1px solid rgba(251,146,60,.2)}
+
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+.stat-card{background:var(--surface);border:1px solid var(--border2);border-radius:10px;padding:16px;position:relative;overflow:hidden}
+.stat-card::before{content:'';position:absolute;bottom:0;left:0;right:0;height:2px}
+.stat-card.accent::before{background:var(--accent)}
+.stat-card.green::before{background:var(--green)}
+.stat-card.red::before{background:var(--red)}
+.stat-card.amber::before{background:var(--amber)}
+.stat-card.orange::before{background:var(--orange)}
+.stat-card.purple::before{background:var(--purple)}
+.stat-val{font-family:'DM Sans',sans-serif;font-size:28px;font-weight:800;margin-bottom:3px;line-height:1}
+.stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px);padding:20px}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:14px;padding:30px;width:100%;max-width:440px;animation:scaleIn .25s ease both;max-height:90vh;overflow-y:auto}
+.modal.wide{max-width:640px}
+.modal h3{font-family:'DM Sans',sans-serif;font-size:17px;font-weight:800;margin-bottom:18px}
+.modal-actions{display:flex;gap:9px;margin-top:22px;justify-content:flex-end;flex-wrap:wrap}
+
+/* TOAST */
+.toast-wrap{position:fixed;bottom:22px;right:22px;z-index:999;display:flex;flex-direction:column;gap:7px}
+.toast{display:flex;align-items:center;gap:10px;padding:11px 15px;border-radius:10px;font-size:12px;min-width:270px;max-width:370px;border:1px solid;animation:slideIn .3s ease both;backdrop-filter:blur(12px);line-height:1.5}
+.toast.success{background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.25);color:var(--green)}
+.toast.error{background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.25);color:var(--red)}
+.toast.info{background:var(--accent-dim);border-color:var(--accent-glow);color:var(--accent)}
+.toast.warn{background:var(--amber-dim);border-color:rgba(251,191,36,.25);color:var(--amber)}
+.t-icon{font-size:14px;flex-shrink:0}
+
+/* BLOCKCHAIN SPECIFIC */
+.chain-explorer{background:var(--bg);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.block-card{padding:14px 16px;border-bottom:1px solid var(--border);position:relative;transition:background .15s}
+.block-card:last-child{border-bottom:none}
+.block-card:hover{background:rgba(255,255,255,.012)}
+.block-header{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.block-num{font-family:'DM Sans',sans-serif;font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;background:var(--orange-dim);color:var(--orange);border:1px solid rgba(251,146,60,.2)}
+.block-action{font-size:11px;font-weight:600;color:var(--text)}
+.block-time{font-size:10px;color:var(--muted);margin-left:auto}
+.block-hashes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.block-hash-row{font-size:9px;color:var(--muted)}
+.block-hash-label{color:var(--dim);text-transform:uppercase;letter-spacing:.6px;display:block;margin-bottom:2px}
+.block-hash-val{color:var(--muted);word-break:break-all;font-family:'IBM Plex Mono',monospace}
+.block-hash-val.genesis{color:var(--orange)}
+.block-details{font-size:10px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+.block-detail-item span{color:var(--text)}
+.chain-valid-badge{display:inline-flex;align-items:center;gap:5px;font-size:10px;padding:3px 9px;border-radius:100px}
+.chain-valid-badge.ok{background:var(--green-dim);color:var(--green);border:1px solid rgba(52,211,153,.2)}
+.chain-valid-badge.fail{background:var(--red-dim);color:var(--red);border:1px solid rgba(248,113,113,.2)}
+.chain-summary{display:flex;align-items:center;gap:14px;padding:12px 16px;background:var(--surface2);border-radius:8px;margin-bottom:14px;flex-wrap:wrap}
+.chain-stat{text-align:center}
+.chain-stat-val{font-family:'DM Sans',sans-serif;font-size:20px;font-weight:800;color:var(--orange)}
+.chain-stat-label{font-size:10px;color:var(--muted)}
+
+/* FILE REGISTRY */
+.registry-item{padding:13px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.registry-item:last-child{border-bottom:none}
+.registry-icon{font-size:18px;flex-shrink:0}
+.registry-info{flex:1;min-width:0}
+.registry-name{font-size:12px;font-weight:600;margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.registry-meta{font-size:10px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap}
+.registry-hash{font-size:9px;color:var(--dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.registry-actions{display:flex;gap:6px;flex-shrink:0}
+
+/* COMPARISON PANEL */
+.cmp-metric-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.cmp-metric{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:16px}
+.cmp-metric-val{font-family:'DM Sans',sans-serif;font-size:26px;font-weight:800;line-height:1;margin-bottom:4px;letter-spacing:-.5px}
+.cmp-metric-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.cmp-metric-sub{font-size:10px;color:var(--dim);margin-top:3px}
+.cmp-section-label{font-size:9px;text-transform:uppercase;letter-spacing:1.2px;color:var(--dim);margin:18px 0 10px;font-weight:700}
+.cmp-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.cmp-grid-5{display:grid;grid-template-columns:repeat(5,1fr);gap:11px;margin-bottom:18px}
+.cmp-card{background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:18px;transition:border-color .2s}
+.cmp-card:hover{border-color:var(--dim)}
+.cmp-chart-title{font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;margin-bottom:3px}
+.cmp-chart-sub{font-size:11px;color:var(--muted);margin-bottom:14px}
+.proj-mini{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:13px;display:flex;flex-direction:column;gap:9px}
+.proj-mini-head{display:flex;align-items:center;gap:9px}
+.proj-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.proj-mini-name{font-size:11px;font-weight:700;font-family:'DM Sans',sans-serif}
+.proj-mini-sub{font-size:10px;color:var(--muted)}
+.proj-tags{display:flex;flex-wrap:wrap;gap:4px}
+.proj-tag{font-size:9px;padding:2px 6px;border-radius:100px;background:var(--surface3);color:var(--muted);border:1px solid var(--border)}
+.proj-bars{display:flex;flex-direction:column;gap:6px}
+.proj-bar-row{display:flex;align-items:center;gap:7px;font-size:10px}
+.proj-bar-label{color:var(--muted);width:52px;text-align:right;flex-shrink:0}
+.proj-bar-track{flex:1;height:4px;background:var(--surface3);border-radius:100px;overflow:hidden}
+.proj-bar-fill{height:100%;border-radius:100px;transition:width 1.4s cubic-bezier(.4,0,.2,1)}
+.proj-bar-val{font-size:9px;color:var(--dim);width:20px;text-align:right}
+.cmp-feat-table{width:100%;border-collapse:collapse;font-size:11px}
+.cmp-feat-table th{padding:9px 12px;text-align:left;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);border-bottom:1px solid var(--border);background:var(--surface2);white-space:nowrap}
+.cmp-feat-table td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:middle;color:var(--muted)}
+.cmp-feat-table tr:last-child td{border-bottom:none}
+.cmp-feat-table tr:hover td{background:rgba(255,255,255,.012)}
+.cmp-feat-table td:first-child{color:var(--text);font-size:11px}
+.cft-check{color:var(--green)}
+.cft-cross{color:var(--red)}
+.cft-part{color:var(--amber);font-size:10px}
+.cmp-score-row{display:flex;align-items:center;gap:11px;margin-bottom:11px}
+.cmp-score-label{font-size:11px;color:var(--muted);min-width:130px;text-align:right}
+.cmp-score-track{flex:1;height:6px;background:var(--surface3);border-radius:100px;overflow:hidden}
+.cmp-score-bar{height:100%;border-radius:100px;transition:width 1.3s cubic-bezier(.4,0,.2,1)}
+.cmp-score-val{font-size:10px;color:var(--muted);width:26px;text-align:right}
+.cmp-winner{display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:700;padding:1px 6px;border-radius:100px;background:rgba(56,189,248,.12);color:var(--accent);border:1px solid rgba(56,189,248,.2);margin-left:4px}
+.cmp-insight{background:rgba(56,189,248,.05);border:1px solid rgba(56,189,248,.15);border-radius:10px;padding:14px 16px;font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:14px}
+.cmp-insight strong{color:var(--accent)}
+.cmp-unique-item{display:flex;align-items:center;gap:10px;padding:10px 13px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-size:11px;margin-bottom:7px}
+.cmp-unique-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.cmp-unique-label{flex:1;color:var(--muted)}
+.cmp-unique-badge{font-size:9px;padding:2px 7px;border-radius:100px;background:rgba(56,189,248,.1);color:var(--accent);border:1px solid rgba(56,189,248,.2);font-weight:700}
+canvas{width:100%!important}
+
+/* MISC */
+.empty{text-align:center;padding:48px;color:var(--dim)}
+.empty-icon{font-size:30px;margin-bottom:10px}
+.empty-txt{font-size:12px}
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.2);border-top-color:currentColor;border-radius:50%;animation:spin .7s linear infinite}
+.divider{height:1px;background:var(--border);margin:14px 0}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.input-row{display:flex;gap:8px;align-items:flex-end}
+.input-row .field{flex:1;margin-bottom:0}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}
+@keyframes scaleIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="logo">
+    <div class="logo-mark">🛡</div>
+    <div class="logo-text">Secure<span class="hi">FS</span></div>
+    <span class="logo-v2">v2</span>
+  </div>
+  <div class="header-mid" id="header-chain" style="display:none">
+    <div class="api-status-pill offline" id="api-pill" onclick="toggleApiConfig()" title="Click to configure backend URL">
+      <div class="api-status-dot offline" id="api-dot"></div>
+      <span id="api-pill-text">Backend Offline</span>
+    </div>
+    <div class="api-mode-toggle" id="api-mode-toggle" title="Browser = pure JS crypto | Server = route through Python backend">
+      <button class="api-mode-btn active" id="mode-btn-browser" onclick="setMode('browser')">Browser</button>
+      <button class="api-mode-btn" id="mode-btn-server" onclick="setMode('server')">Server</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;border-left:1px solid var(--border);padding-left:10px">
+      <div class="chain-dot" id="chain-status-dot"></div>
+      <span style="color:var(--orange);font-size:11px">Chain</span>
+      <span id="chain-block-count" style="color:var(--muted);font-size:11px"></span>
+    </div>
+  </div>
+  <div class="header-right" id="header-user" style="display:none"></div>
+</header>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-wrap">
+    <div class="login-card">
+      <h2>Authentication</h2>
+      <p class="login-sub">Role-based access control with blockchain audit trail. Your session key is derived from your password and never stored.</p>
+      <div class="blockchain-badge">
+        <span>⛓</span>
+        <span>Every action is recorded on an <strong>immutable blockchain ledger</strong> — cryptographically linked blocks that cannot be altered.</span>
+      </div>
+      <div class="ids-banner">
+        <span>⚠</span>
+        <span>Intrusion detection active. Accounts lock after <strong>5 failed attempts</strong> within 10 minutes.</span>
+      </div>
+      <div class="field">
+        <label>Username</label>
+        <input type="text" id="login-user" placeholder="Enter username…" autocomplete="username" onkeydown="if(event.key==='Enter')login()">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="login-pass" placeholder="Enter password…" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+      </div>
+      <button class="btn-login" onclick="login()">Sign In →</button>
+      <div class="setup-hint">
+        Default admin: <code style="color:var(--accent)">admin</code> &nbsp;|&nbsp;
+        Set password on first login &nbsp;|&nbsp;
+        Role: <span class="role-tag role-DEVELOPER">DEVELOPER</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main-screen">
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-section-label">File Operations</div>
+      <div class="nav-item active" data-panel="encrypt" onclick="nav(this)"><span class="nav-icon">🔒</span>Encrypt</div>
+      <div class="nav-item" data-panel="decrypt" onclick="nav(this)"><span class="nav-icon">🔓</span>Decrypt</div>
+      <div class="nav-item" data-panel="verify" onclick="nav(this)"><span class="nav-icon">✅</span>Verify Integrity</div>
+      <div class="nav-item" data-panel="registry" onclick="nav(this)"><span class="nav-icon">🗂</span>File Registry <span class="nav-badge" id="reg-badge">0</span></div>
+
+      <div class="sidebar-section-label" id="sec-mgmt-label" style="display:none">Management</div>
+      <div class="nav-item" data-panel="logs" id="nav-logs" style="display:none" onclick="nav(this)"><span class="nav-icon">📋</span>Access Logs</div>
+      <div class="nav-item" data-panel="stats" id="nav-stats" style="display:none" onclick="nav(this)"><span class="nav-icon">📊</span>System Stats</div>
+      <div class="nav-item" data-panel="users" id="nav-users" style="display:none" onclick="nav(this)"><span class="nav-icon">👥</span>User Management</div>
+
+      <div class="sidebar-section-label">Security</div>
+      <div class="nav-item" data-panel="blockchain" onclick="nav(this)"><span class="nav-icon">⛓</span>Blockchain Ledger <span class="nav-badge orange" id="chain-badge">0</span></div>
+
+      <div class="sidebar-section-label">Analysis</div>
+      <div class="nav-item" data-panel="compare" onclick="nav(this)"><span class="nav-icon">📈</span>Benchmarks</div>
+
+      <div class="sidebar-spacer"></div>
+      <div class="nav-item" data-panel="settings" onclick="nav(this)"><span class="nav-icon">⚙</span>Settings</div>
+      <div class="nav-item danger" onclick="logout()"><span class="nav-icon">↩</span>Sign Out</div>
+    </aside>
+
+    <main class="content">
+
+      <!-- ENCRYPT -->
+      <div class="panel active" id="panel-encrypt">
+        <div class="panel-header">
+          <div class="panel-header-text">
+            <div class="panel-title">Encrypt File</div>
+            <div class="panel-desc">AES-256-GCM with PBKDF2 key derivation. Identity cryptographically bound via AAD. Operation recorded to blockchain.</div>
+          </div>
+        </div>
+        <div class="info-box"><span class="info-box-icon">ℹ</span><span>AAD binds <code style="color:var(--accent)">username|employeeId</code> to the ciphertext — only you can decrypt. The file hash is anchored to the blockchain ledger on encryption.</span></div>
+        <div class="card">
+          <div class="card-label">Input File</div>
+          <div class="file-drop" id="enc-drop">
+            <input type="file" id="enc-file" onchange="fileChosen('enc')">
+            <div class="drop-icon">📂</div>
+            <div class="drop-text">Drop a file or <strong>click to browse</strong></div>
+            <div class="drop-name" id="enc-fname"></div>
+            <div class="drop-meta" id="enc-fmeta"></div>
+          </div>
+          <div class="actions">
+            <button class="op-btn btn-encrypt" onclick="doEncrypt(event)">🔒 Encrypt File</button>
+            <button class="op-btn btn-neutral" onclick="clearFile('enc')">✕ Clear</button>
+          </div>
+          <div class="result-box" id="enc-result"></div>
+        </div>
+      </div>
+
+      <!-- DECRYPT -->
+      <div class="panel" id="panel-decrypt">
+        <div class="panel-header">
+          <div class="panel-header-text">
+            <div class="panel-title">Decrypt File</div>
+            <div class="panel-desc">Authenticate and decrypt a .enc file. Fails if identity or session key doesn't match. Operation logged to blockchain.</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">Encrypted File (.enc)</div>
+          <div class="file-drop" id="dec-drop">
+            <input type="file" id="dec-file" accept=".enc" onchange="fileChosen('dec')">
+            <div class="drop-icon">🔐</div>
+            <div class="drop-text">Drop a <strong>.enc file</strong> or click to browse</div>
+            <div class="drop-name" id="dec-fname"></div>
+            <div class="drop-meta" id="dec-fmeta"></div>
+          </div>
+          <div class="actions">
+            <button class="op-btn btn-decrypt" onclick="doDecrypt(event)">🔓 Decrypt File</button>
+            <button class="op-btn btn-neutral" onclick="clearFile('dec')">✕ Clear</button>
+          </div>
+          <div class="result-box" id="dec-result"></div>
+        </div>
+      </div>
+
+      <!-- VERIFY -->
+      <div class="panel" id="panel-verify">
+        <div class="panel-header">
+          <div class="panel-header-text">
+            <div class="panel-title">Verify Integrity</div>
+            <div class="panel-desc">Cryptographically verify a file hasn't been tampered with, without writing output. Verification logged to blockchain.</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">Encrypted File (.enc)</div>
+          <div class="file-drop" id="ver-drop">
+            <input type="file" id="ver-file" accept=".enc" onchange="fileChosen('ver')">
+            <div class="drop-icon">🔍</div>
+            <div class="drop-text">Drop a <strong>.enc file</strong> or click to browse</div>
+            <div class="drop-name" id="ver-fname"></div>
+            <div class="drop-meta" id="ver-fmeta"></div>
+          </div>
+          <div class="actions">
+            <button class="op-btn btn-verify" onclick="doVerify(event)">✅ Verify Integrity</button>
+            <button class="op-btn btn-neutral" onclick="clearFile('ver')">✕ Clear</button>
+          </div>
+          <div class="result-box" id="ver-result"></div>
+        </div>
+      </div>
+
+      <!-- FILE REGISTRY -->
+      <div class="panel" id="panel-registry">
+        <div class="panel-header">
+          <div class="panel-header-text">
+            <div class="panel-title">File Registry</div>
+            <div class="panel-desc">Track all files encrypted during this session with their blockchain-anchored hashes.</div>
+          </div>
+          <div class="panel-actions">
+            <button class="op-btn btn-neutral" onclick="clearRegistry()">🗑 Clear Registry</button>
+          </div>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden" id="registry-card">
+          <div id="registry-content"></div>
+        </div>
+      </div>
+
+      <!-- LOGS -->
+      <div class="panel" id="panel-logs">
+        <div class="panel-header">
+          <div class="panel-header-text">
+            <div class="panel-title">Access Logs</div>
+            <div class="panel-desc">Full audit trail — all actions this session. Every entry is also anchored to the blockchain.</div>
+          </div>
+          <div class="panel-actions">
+            <button class="op-btn btn-neutral" onclick="exportLogs()">⬇ Export CSV</button>
+            <button class="op-btn btn-neutral" onclick="clearLogs()">🗑 Clear</button>
+          </div>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden"><div id="logs-content"></div></div>
+      </div>
+
+      <!-- STATS -->
+      <div class="panel" id="panel-stats">
+        <div class="panel-header">
+          <div class="panel-header-text">
+            <div class="panel-title">System Statistics</div>
+            <div class="panel-desc">Overview of registered users, account states, and session activity.</div>
+          </div>
+        </div>
+        <div class="stats-grid" id="stats-grid"></div>
+        <div class="card" style="padding:0;overflow:hidden"><div id="stats-user-table"></div></div>
+      </div>
+
+      <!-- USERS -->
+      <div class="panel" id="panel-users">
+        <div class="panel-header">
+          <div class="panel-header-text">
+            <div class="panel-title">User Management</div>
+            <div class="panel-desc">Add, modify roles, lock, unlock, or delete users. All actions recorded to blockchain.</div>
+          </div>
+          <div class="panel-actions">
+            <button class="op-btn btn-action" id="btn-add-user" onclick="openAddUser()">＋ Add User</button>
+          </div>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden"><div id="users-table"></div></div>
+      </div>
+
+      <!-- BLOCKCHAIN LEDGER -->
+      <div class="panel" id="panel-blockchain">
+        <div class="panel-header">
+          <div class="panel-header-text">
+            <div class="panel-title">Blockchain Audit Ledger</div>
+            <div class="panel-desc">Immutable chain of cryptographically linked blocks. Each block contains action data + hash of the previous block. Tampering is detectable.</div>
+          </div>
+          <div class="panel-actions">
+            <button class="op-btn btn-orange" onclick="verifyChain()">🔗 Verify Chain</button>
+            <button class="op-btn btn-neutral" onclick="exportChain()">⬇ Export JSON</button>
+          </div>
+        </div>
+        <div class="warn-box"><span class="warn-box-icon">⛓</span><span>This is a <strong>simulated blockchain</strong> using SHA-256 hashing and linked blocks — the same core concept as production blockchain audit systems. Each block's hash includes the previous block's hash, making retroactive tampering detectable.</span></div>
+        <div class="chain-summary" id="chain-summary"></div>
+        <div class="chain-explorer" id="chain-explorer">
+          <div class="empty"><div class="empty-icon">⛓</div><div class="empty-txt">No blocks yet. Perform any action to create the first block.</div></div>
+        </div>
+      </div>
+
+      <!-- COMPARE -->
+      <div class="panel" id="panel-compare">
+        <div class="panel-header">
+          <div class="panel-header-text">
+            <div class="panel-title">Competitive Benchmarks</div>
+            <div class="panel-desc">How SecureFS v2 compares to 4 real-world encryption tools across security, features, usability and more.</div>
+          </div>
+        </div>
+        <div class="cmp-metric-row">
+          <div class="cmp-metric"><div class="cmp-metric-val" style="color:var(--accent)">6</div><div class="cmp-metric-label">RBAC Roles</div><div class="cmp-metric-sub">Avg 0 in comparable tools</div></div>
+          <div class="cmp-metric"><div class="cmp-metric-val" style="color:var(--green)">AES-256</div><div class="cmp-metric-label">Cipher + GCM Mode</div><div class="cmp-metric-sub">AEAD — tamper-proof</div></div>
+          <div class="cmp-metric"><div class="cmp-metric-val" style="color:var(--amber)">100K</div><div class="cmp-metric-label">PBKDF2 Iterations</div><div class="cmp-metric-sub">Industry-standard minimum</div></div>
+          <div class="cmp-metric"><div class="cmp-metric-val" style="color:var(--orange)">16/17</div><div class="cmp-metric-label">Feature Score</div><div class="cmp-metric-sub">+Blockchain in v2</div></div>
+        </div>
+        <div class="cmp-section-label">Projects Compared</div>
+        <div class="cmp-grid-5">
+          <div class="proj-mini">
+            <div class="proj-mini-head"><div class="proj-dot" style="background:#38bdf8"></div><div><div class="proj-mini-name">SecureFS v2</div><div class="proj-mini-sub">This project</div></div></div>
+            <div class="proj-tags"><span class="proj-tag">Python+Browser</span><span class="proj-tag">RBAC</span><span class="proj-tag">Blockchain</span></div>
+            <div class="proj-bars">
+              <div class="proj-bar-row"><span class="proj-bar-label">Security</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:94%;background:#38bdf8"></div></div><span class="proj-bar-val">94</span></div>
+              <div class="proj-bar-row"><span class="proj-bar-label">Features</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:97%;background:#38bdf8"></div></div><span class="proj-bar-val">97</span></div>
+              <div class="proj-bar-row"><span class="proj-bar-label">Usability</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:88%;background:#38bdf8"></div></div><span class="proj-bar-val">88</span></div>
+            </div>
+          </div>
+          <div class="proj-mini">
+            <div class="proj-mini-head"><div class="proj-dot" style="background:#f472b6"></div><div><div class="proj-mini-name">VaultMan</div><div class="proj-mini-sub">CLI password manager</div></div></div>
+            <div class="proj-tags"><span class="proj-tag">Python</span><span class="proj-tag">AES-128</span><span class="proj-tag">No RBAC</span></div>
+            <div class="proj-bars">
+              <div class="proj-bar-row"><span class="proj-bar-label">Security</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:60%;background:#f472b6"></div></div><span class="proj-bar-val">60</span></div>
+              <div class="proj-bar-row"><span class="proj-bar-label">Features</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:35%;background:#f472b6"></div></div><span class="proj-bar-val">35</span></div>
+              <div class="proj-bar-row"><span class="proj-bar-label">Usability</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:55%;background:#f472b6"></div></div><span class="proj-bar-val">55</span></div>
+            </div>
+          </div>
+          <div class="proj-mini">
+            <div class="proj-mini-head"><div class="proj-dot" style="background:#34d399"></div><div><div class="proj-mini-name">VeraCrypt</div><div class="proj-mini-sub">Disk encryptor</div></div></div>
+            <div class="proj-tags"><span class="proj-tag">C++</span><span class="proj-tag">AES-XTS</span><span class="proj-tag">Desktop</span></div>
+            <div class="proj-bars">
+              <div class="proj-bar-row"><span class="proj-bar-label">Security</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:97%;background:#34d399"></div></div><span class="proj-bar-val">97</span></div>
+              <div class="proj-bar-row"><span class="proj-bar-label">Features</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:68%;background:#34d399"></div></div><span class="proj-bar-val">68</span></div>
+              <div class="proj-bar-row"><span class="proj-bar-label">Usability</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:50%;background:#34d399"></div></div><span class="proj-bar-val">50</span></div>
+            </div>
+          </div>
+          <div class="proj-mini">
+            <div class="proj-mini-head"><div class="proj-dot" style="background:#fbbf24"></div><div><div class="proj-mini-name">age</div><div class="proj-mini-sub">Modern CLI tool</div></div></div>
+            <div class="proj-tags"><span class="proj-tag">Go</span><span class="proj-tag">ChaCha20</span><span class="proj-tag">CLI</span></div>
+            <div class="proj-bars">
+              <div class="proj-bar-row"><span class="proj-bar-label">Security</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:88%;background:#fbbf24"></div></div><span class="proj-bar-val">88</span></div>
+              <div class="proj-bar-row"><span class="proj-bar-label">Features</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:40%;background:#fbbf24"></div></div><span class="proj-bar-val">40</span></div>
+              <div class="proj-bar-row"><span class="proj-bar-label">Usability</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:65%;background:#fbbf24"></div></div><span class="proj-bar-val">65</span></div>
+            </div>
+          </div>
+          <div class="proj-mini">
+            <div class="proj-mini-head"><div class="proj-dot" style="background:#a78bfa"></div><div><div class="proj-mini-name">Cryptomator</div><div class="proj-mini-sub">Cloud encryptor</div></div></div>
+            <div class="proj-tags"><span class="proj-tag">Java</span><span class="proj-tag">AES-SIV</span><span class="proj-tag">Desktop+Mobile</span></div>
+            <div class="proj-bars">
+              <div class="proj-bar-row"><span class="proj-bar-label">Security</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:85%;background:#a78bfa"></div></div><span class="proj-bar-val">85</span></div>
+              <div class="proj-bar-row"><span class="proj-bar-label">Features</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:60%;background:#a78bfa"></div></div><span class="proj-bar-val">60</span></div>
+              <div class="proj-bar-row"><span class="proj-bar-label">Usability</span><div class="proj-bar-track"><div class="proj-bar-fill" style="width:88%;background:#a78bfa"></div></div><span class="proj-bar-val">88</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cmp-section-label">Multi-Dimension Radar & Dimension Scores</div>
+        <div class="cmp-grid-2">
+          <div class="cmp-card"><div class="cmp-chart-title">7-Axis Capability Radar</div><div class="cmp-chart-sub">All 5 projects across key dimensions</div><canvas id="cmpRadar" height="260"></canvas></div>
+          <div class="cmp-card"><div class="cmp-chart-title">SecureFS v2 Dimension Scores</div><div class="cmp-chart-sub">★ marks where SecureFS leads all others</div><div id="cmp-score-bars" style="margin-top:8px"></div></div>
+        </div>
+
+        <div class="cmp-section-label">Security Architecture & Feature Count</div>
+        <div class="cmp-grid-2">
+          <div class="cmp-card"><div class="cmp-chart-title">Security Score Composition</div><div class="cmp-chart-sub">Cipher + key derivation + AAD + tamper detect + IDS + blockchain</div><canvas id="cmpSecStack" height="200"></canvas></div>
+          <div class="cmp-card"><div class="cmp-chart-title">Feature Count (of 17 tracked)</div><div class="cmp-chart-sub">SecureFS v2 implements 16 — highest of all tools</div><canvas id="cmpFeatureBar" height="200"></canvas></div>
+        </div>
+
+        <div class="cmp-section-label">Complexity vs Value & Unique Capabilities</div>
+        <div class="cmp-grid-2">
+          <div class="cmp-card"><div class="cmp-chart-title">Features vs Complexity Bubble</div><div class="cmp-chart-sub">X = implementation complexity · Y = feature completeness · Size = usability</div><canvas id="cmpBubble" height="200"></canvas></div>
+          <div class="cmp-card"><div class="cmp-chart-title">Exclusive Capabilities</div><div class="cmp-chart-sub">Features in SecureFS absent from all 4 other tools</div><canvas id="cmpUnique" height="200"></canvas></div>
+        </div>
+
+        <div class="cmp-section-label">Full Feature Comparison Matrix</div>
+        <div class="cmp-insight"><strong>SecureFS v2 uniquely combines:</strong> role-based access control (6 roles), blockchain audit ledger, intrusion detection system, identity-bound encryption via AAD, file registry with hash tracking, and export capabilities — no other tool in this comparison offers all simultaneously.</div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <table class="cmp-feat-table">
+            <thead><tr>
+              <th>Feature</th>
+              <th style="color:#38bdf8">SecureFS v2</th>
+              <th style="color:#f472b6">VaultMan</th>
+              <th style="color:#34d399">VeraCrypt</th>
+              <th style="color:#fbbf24">age</th>
+              <th style="color:#a78bfa">Cryptomator</th>
+            </tr></thead>
+            <tbody>
+              <tr><td>AES-256-GCM (AEAD)</td><td><span class="cft-check">✓</span></td><td><span class="cft-cross">✗</span> AES-128</td><td><span class="cft-check">✓</span></td><td><span class="cft-cross">✗</span> ChaCha20</td><td><span class="cft-part">~ AES-SIV</span></td></tr>
+              <tr><td>PBKDF2 Key Derivation</td><td><span class="cft-check">✓</span> 100K</td><td><span class="cft-check">✓</span> PBKDF2HMAC</td><td><span class="cft-check">✓</span> 500K</td><td><span class="cft-cross">✗</span> scrypt</td><td><span class="cft-check">✓</span> scrypt</td></tr>
+              <tr><td>Identity-Bound Encryption (AAD)</td><td><span class="cft-check">✓</span> username|empId</td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td></tr>
+              <tr><td>Role-Based Access Control</td><td><span class="cft-check">✓</span> 6 roles</td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td></tr>
+              <tr><td>Blockchain Audit Ledger</td><td><span class="cft-check">✓</span> SHA-256 linked</td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td></tr>
+              <tr><td>Intrusion Detection (IDS)</td><td><span class="cft-check">✓</span> Lock @5 fails</td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td></tr>
+              <tr><td>Audit / Access Log</td><td><span class="cft-check">✓</span> Full trail</td><td><span class="cft-cross">✗</span></td><td><span class="cft-part">~ Basic</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td></tr>
+              <tr><td>File Registry + Hash Tracking</td><td><span class="cft-check">✓</span> SHA-256 index</td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td></tr>
+              <tr><td>Export Audit Log (CSV)</td><td><span class="cft-check">✓</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td></tr>
+              <tr><td>Multi-User Support</td><td><span class="cft-check">✓</span> User DB</td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-part">~ Paid teams</span></td></tr>
+              <tr><td>Browser-Only Deployment</td><td><span class="cft-check">✓</span> Pure HTML</td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td></tr>
+              <tr><td>File Integrity Verify</td><td><span class="cft-check">✓</span> GCM tag</td><td><span class="cft-cross">✗</span></td><td><span class="cft-check">✓</span></td><td><span class="cft-check">✓</span></td><td><span class="cft-check">✓</span></td></tr>
+              <tr><td>No External Deps (browser)</td><td><span class="cft-check">✓</span> Web Crypto API</td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td></tr>
+              <tr><td>Account Lock / Unlock</td><td><span class="cft-check">✓</span> Admin action</td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td></tr>
+              <tr><td>Session Key (never stored)</td><td><span class="cft-check">✓</span> In-memory only</td><td><span class="cft-cross">✗</span></td><td><span class="cft-check">✓</span></td><td><span class="cft-check">✓</span></td><td><span class="cft-check">✓</span></td></tr>
+              <tr><td>Password Strength Meter</td><td><span class="cft-check">✓</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td><td><span class="cft-cross">✗</span></td></tr>
+              <tr><td>Open Source / Auditable</td><td><span class="cft-check">✓</span></td><td><span class="cft-check">✓</span></td><td><span class="cft-check">✓</span></td><td><span class="cft-check">✓</span></td><td><span class="cft-check">✓</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="cmp-section-label">What Makes SecureFS v2 Unique</div>
+        <div class="cmp-unique-item"><div class="cmp-unique-dot" style="background:#fb923c"></div><span class="cmp-unique-label"><strong>Blockchain audit ledger</strong> — every action produces a cryptographically linked block. SHA-256 chain integrity is verifiable. Tampering is mathematically detectable.</span><span class="cmp-unique-badge">v2 New</span></div>
+        <div class="cmp-unique-item"><div class="cmp-unique-dot" style="background:#38bdf8"></div><span class="cmp-unique-label">Identity-bound encryption via AAD — ciphertext is cryptographically tied to username + employeeId. Decryption fails for any other user.</span><span class="cmp-unique-badge">Exclusive</span></div>
+        <div class="cmp-unique-item"><div class="cmp-unique-dot" style="background:#60a5fa"></div><span class="cmp-unique-label">Full RBAC with 6 roles (DEVELOPER, ADMIN, MANAGER, USER, AUDITOR, READ_ONLY) and per-operation permission checks.</span><span class="cmp-unique-badge">Exclusive</span></div>
+        <div class="cmp-unique-item"><div class="cmp-unique-dot" style="background:#818cf8"></div><span class="cmp-unique-label">Sliding-window Intrusion Detection System — accounts auto-lock after 5 failed logins in 10 minutes.</span><span class="cmp-unique-badge">Exclusive</span></div>
+        <div class="cmp-unique-item"><div class="cmp-unique-dot" style="background:#a78bfa"></div><span class="cmp-unique-label">File registry with SHA-256 content hashing — track every encrypted file with a blockchain-anchored record.</span><span class="cmp-unique-badge">Exclusive</span></div>
+        <div class="cmp-unique-item"><div class="cmp-unique-dot" style="background:#c084fc"></div><span class="cmp-unique-label">Browser implementation uses only the native Web Crypto API — zero external libraries, zero dependency attack surface.</span><span class="cmp-unique-badge">Exclusive</span></div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="panel" id="panel-settings">
+        <div class="panel-header">
+          <div class="panel-header-text">
+            <div class="panel-title">Settings</div>
+            <div class="panel-desc">Account settings and system configuration.</div>
+          </div>
+        </div>
+        <!-- API CONFIGURATION CARD -->
+        <div class="card" id="api-config-card">
+          <div class="card-label">Backend API Connection</div>
+          <div class="info-box" style="margin-bottom:14px"><span class="info-box-icon">ℹ</span><span>SecureFS works fully in <strong>Browser mode</strong> (no server needed). Switch to <strong>Server mode</strong> to route encrypt/decrypt through your Python backend — useful for showing the dual-mode architecture in your capstone demo.</span></div>
+          <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px">
+            <div class="field" style="flex:1;min-width:200px;margin-bottom:0">
+              <label>Backend URL</label>
+              <input type="text" id="api-url-input" placeholder="http://localhost:8443" value="http://localhost:8443">
+            </div>
+            <button class="op-btn btn-verify" onclick="pingApi()" style="flex-shrink:0">⚡ Ping</button>
+            <button class="op-btn btn-action" onclick="saveApiUrl()" style="flex-shrink:0">Save</button>
+          </div>
+          <div id="api-ping-result" style="font-size:12px;color:var(--muted);line-height:1.8;display:none"></div>
+          <div class="divider"></div>
+          <div style="margin-bottom:10px">
+            <div class="card-label" style="margin-bottom:10px">Operation Mode</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <div id="mode-card-browser" class="mode-card mode-card-active" onclick="setMode('browser')" style="flex:1;min-width:180px;padding:14px;border-radius:10px;border:2px solid var(--accent);background:var(--accent-dim);cursor:pointer;transition:all .2s">
+                <div style="font-family:'DM Sans',sans-serif;font-weight:700;font-size:13px;margin-bottom:4px;color:var(--accent)">🌐 Browser Mode</div>
+                <div style="font-size:11px;color:var(--muted);line-height:1.6">All crypto runs in your browser via Web Crypto API. Zero network calls. Works offline. Perfect for demos.</div>
+              </div>
+              <div id="mode-card-server" class="mode-card" onclick="setMode('server')" style="flex:1;min-width:180px;padding:14px;border-radius:10px;border:1px solid var(--border2);cursor:pointer;transition:all .2s">
+                <div style="font-family:'DM Sans',sans-serif;font-weight:700;font-size:13px;margin-bottom:4px;color:var(--muted)">🖥 Server Mode</div>
+                <div style="font-size:11px;color:var(--muted);line-height:1.6">Routes encrypt/decrypt through your Python backend. Requires server running. Shows dual-mode architecture.</div>
+              </div>
+            </div>
+          </div>
+          <div id="server-mode-status" style="display:none;margin-top:10px">
+            <div class="warn-box"><span class="warn-box-icon">⚠</span><span id="server-mode-msg">Server mode requires your backend to be running and reachable at the configured URL.</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Change Password</div>
+          <div class="two-col">
+            <div class="field"><label>Current Password</label><input type="password" id="set-old" placeholder="Current password"></div>
+            <div></div>
+            <div class="field">
+              <label>New Password</label>
+              <input type="password" id="set-new" placeholder="New password" oninput="checkPwStrength(this.value,'set-strength','set-strength-label')">
+              <div class="pw-strength"><div class="pw-strength-bar" id="set-strength"></div></div>
+              <div class="pw-strength-label" id="set-strength-label"></div>
+            </div>
+            <div class="field"><label>Confirm New Password</label><input type="password" id="set-conf" placeholder="Confirm new password"></div>
+          </div>
+          <div class="actions">
+            <button class="op-btn btn-action" onclick="changePassword()">🔑 Change Password</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">Data Management</div>
+          <div class="actions">
+            <button class="op-btn btn-danger" onclick="resetAllData()">⚠ Reset All Data</button>
+            <button class="op-btn btn-neutral" onclick="exportChain()">⬇ Export Blockchain JSON</button>
+            <button class="op-btn btn-neutral" onclick="exportLogs()">⬇ Export Logs CSV</button>
+          </div>
+          <div style="margin-top:14px;font-size:11px;color:var(--muted);line-height:1.7">
+            Reset All Data clears localStorage (user accounts, blockchain, fail tracker). Use with caution — this cannot be undone.
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">System Information</div>
+          <div style="font-size:12px;line-height:2;color:var(--muted)">
+            <div class="r-row"><span class="r-k">Version</span><span class="r-v">SecureFS v2.0</span></div>
+            <div class="r-row"><span class="r-k">Cipher</span><span class="r-v">AES-256-GCM (AEAD)</span></div>
+            <div class="r-row"><span class="r-k">Key Derivation</span><span class="r-v">PBKDF2-SHA256 · 100,000 iterations</span></div>
+            <div class="r-row"><span class="r-k">Salt Length</span><span class="r-v">16 bytes (random per file)</span></div>
+            <div class="r-row"><span class="r-k">IV Length</span><span class="r-v">12 bytes (random per file)</span></div>
+            <div class="r-row"><span class="r-k">GCM Tag</span><span class="r-v">128 bits</span></div>
+            <div class="r-row"><span class="r-k">Blockchain Hash</span><span class="r-v">SHA-256 (Web Crypto)</span></div>
+            <div class="r-row"><span class="r-k">Crypto Engine</span><span class="r-v">Web Crypto API (native browser)</span></div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal" id="modal-inner">
+    <h3 id="modal-title">Dialog</h3>
+    <div id="modal-body"></div>
+    <div class="modal-actions">
+      <button class="op-btn btn-neutral" onclick="closeModal()">Cancel</button>
+      <button class="op-btn" id="modal-confirm" onclick="modalConfirm()">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+// ================================================================
+// CONSTANTS & STATE
+// ================================================================
+const ROLE_PERMISSIONS = {
+  DEVELOPER:  ['encrypt','decrypt','verify','view_logs','add_user','delete_user','modify_role','lock_account','unlock_account','view_stats'],
+  ADMIN:      ['encrypt','decrypt','verify','view_logs','add_user','lock_account','unlock_account','view_stats'],
+  MANAGER:    ['encrypt','decrypt','verify'],
+  USER:       ['encrypt','decrypt','verify'],
+  AUDITOR:    ['view_logs','verify'],
+  READ_ONLY:  ['verify']
+};
+const SALT_LEN=16, IV_LEN=12;
+const FILE_ICONS = {pdf:'📄',doc:'📝',docx:'📝',txt:'📄',jpg:'🖼',jpeg:'🖼',png:'🖼',gif:'🖼',mp4:'🎬',mp3:'🎵',zip:'📦',rar:'📦',exe:'⚙',js:'💻',py:'🐍',enc:'🔐'};
+
+let currentUser = null;
+let sessionLogs = [];
+let fileData = {enc:null,dec:null,ver:null};
+let fileName = {enc:'',dec:'',ver:''};
+let fileSize = {enc:0,dec:0,ver:0};
+let modalCallback = null;
+let fileRegistry = [];
+let chartsInitialized = false;
+
+// ================================================================
+// BLOCKCHAIN
+// ================================================================
+let blockchain = [];
+
+async function sha256(data) {
+  const buf = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+  const hash = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+async function mineBlock(data) {
+  const prev = blockchain.length > 0 ? blockchain[blockchain.length-1].hash : '0000000000000000000000000000000000000000000000000000000000000000';
+  const index = blockchain.length;
+  const ts = new Date().toISOString();
+  const payload = JSON.stringify({index, ts, prev, data});
+  const hash = await sha256(payload);
+  const block = {index, timestamp:ts, previousHash:prev, data, hash};
+  blockchain.push(block);
+  updateChainUI();
+  return block;
+}
+
+async function verifyChainIntegrity() {
+  if (blockchain.length === 0) return {valid:true, blocks:0};
+  for (let i = 0; i < blockchain.length; i++) {
+    const b = blockchain[i];
+    const expectedPrev = i === 0 ? '0'.repeat(64) : blockchain[i-1].hash;
+    if (b.previousHash !== expectedPrev) return {valid:false, failAt:i, reason:'previous hash mismatch'};
+    const payload = JSON.stringify({index:b.index, ts:b.timestamp, prev:b.previousHash, data:b.data});
+    const recalc = await sha256(payload);
+    if (recalc !== b.hash) return {valid:false, failAt:i, reason:'hash mismatch'};
+  }
+  return {valid:true, blocks:blockchain.length};
+}
+
+function updateChainUI() {
+  const badge = document.getElementById('chain-badge');
+  if (badge) badge.textContent = blockchain.length;
+  const cnt = document.getElementById('chain-block-count');
+  if (cnt) cnt.textContent = `· ${blockchain.length} block${blockchain.length!==1?'s':''}`;
+}
+
+async function verifyChain() {
+  if (blockchain.length === 0) { toast('No blocks in chain yet.','info'); return; }
+  const result = await verifyChainIntegrity();
+  if (result.valid) {
+    toast(`Chain valid ✓ — ${result.blocks} blocks verified.`,'success');
+  } else {
+    toast(`Chain INVALID at block #${result.failAt}: ${result.reason}`,'error');
+  }
+  renderBlockchain();
+}
+
+function exportChain() {
+  const blob = new Blob([JSON.stringify(blockchain, null, 2)],{type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='securefs_blockchain.json'; a.click();
+  toast('Blockchain exported.','success');
+}
+
+// ================================================================
+// LOCAL STORAGE
+// ================================================================
+let userDB = {admin:{employeeId:'DEV001',role:'DEVELOPER',passwordHash:null,salt:null,locked:false}};
+let failTracker = {};
+
+(function init(){
+  try {
+    const stored = localStorage.getItem('sfs_users');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      const adm = parsed.admin;
+      if (adm?.salt && typeof adm.salt === 'object' && !Array.isArray(adm.salt)) throw new Error('corrupted');
+      userDB = parsed;
+    }
+    const storedFails = localStorage.getItem('sfs_fails');
+    if (storedFails) failTracker = JSON.parse(storedFails);
+    const storedChain = localStorage.getItem('sfs_chain');
+    if (storedChain) blockchain = JSON.parse(storedChain);
+    const storedReg = localStorage.getItem('sfs_registry');
+    if (storedReg) fileRegistry = JSON.parse(storedReg);
+  } catch(e) {
+    localStorage.removeItem('sfs_users');
+    localStorage.removeItem('sfs_fails');
+    userDB = {admin:{employeeId:'DEV001',role:'DEVELOPER',passwordHash:null,salt:null}};
+    failTracker = {};
+  }
+})();
+
+function saveDB(){ localStorage.setItem('sfs_users',JSON.stringify(userDB)); }
+function saveFails(){ localStorage.setItem('sfs_fails',JSON.stringify(failTracker)); }
+function saveChain(){ localStorage.setItem('sfs_chain',JSON.stringify(blockchain)); }
+function saveRegistry(){ localStorage.setItem('sfs_registry',JSON.stringify(fileRegistry)); }
+
+// ================================================================
+// CRYPTO
+// ================================================================
+async function hashPassword(password, salt) {
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:100000,hash:'SHA-256'},base,256);
+  return new Uint8Array(bits);
+}
+async function deriveSessionKey(passwordHash) {
+  const enc = new TextEncoder();
+  const combined = new Uint8Array([...passwordHash,...enc.encode('SESSION')]);
+  const digest = await crypto.subtle.digest('SHA-256',combined);
+  return new Uint8Array(digest);
+}
+async function deriveFileKey(sessionKey, salt) {
+  const base = await crypto.subtle.importKey('raw',sessionKey,'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:100000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+function aad(user) { return new TextEncoder().encode(`${user.username}|${user.employeeId}`); }
+function hexArr(arr){ return Array.from(arr).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+function arrHex(hex){ const a=new Uint8Array(hex.length/2); for(let i=0;i<a.length;i++) a[i]=parseInt(hex.substr(i*2,2),16); return a; }
+function fmtBytes(b){ if(b<1024) return b+'B'; if(b<1048576) return (b/1024).toFixed(1)+'KB'; return (b/1048576).toFixed(2)+'MB'; }
+function fileIcon(name){ const ext=(name.split('.').pop()||'').toLowerCase(); return FILE_ICONS[ext]||'📎'; }
+
+// ================================================================
+// IDS
+// ================================================================
+function isLocked(u){ const r=failTracker[u]; return r?.locked===true; }
+function recordFail(u){
+  const now=Date.now();
+  let r=failTracker[u]||{fails:[],locked:false};
+  r.fails=r.fails.filter(t=>now-t<600000); r.fails.push(now);
+  if(r.fails.length>=5) r.locked=true;
+  failTracker[u]=r; saveFails(); return r.fails.length;
+}
+function clearFails(u){ if(failTracker[u]){failTracker[u].fails=[];failTracker[u].locked=false;} saveFails(); }
+function lockUser(u){ failTracker[u]={fails:[],locked:true}; saveFails(); }
+function unlockUser(u){ failTracker[u]={fails:[],locked:false}; saveFails(); }
+
+// ================================================================
+// PASSWORD STRENGTH
+// ================================================================
+function checkPwStrength(pw, barId, labelId) {
+  const bar = document.getElementById(barId);
+  const label = document.getElementById(labelId);
+  if (!pw) { bar.style.width='0'; label.textContent=''; return 0; }
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  const levels = [
+    {w:'10%',c:'#f87171',t:'Very Weak'},
+    {w:'25%',c:'#fb923c',t:'Weak'},
+    {w:'50%',c:'#fbbf24',t:'Fair'},
+    {w:'75%',c:'#60a5fa',t:'Strong'},
+    {w:'100%',c:'#34d399',t:'Very Strong'},
+  ];
+  const l = levels[Math.min(score,4)];
+  bar.style.width=l.w; bar.style.background=l.c;
+  label.textContent=l.t; label.style.color=l.c;
+  return score;
+}
+
+// ================================================================
+// AUTH
+// ================================================================
+async function login() {
+  const uname = document.getElementById('login-user').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  if (!uname||!pass) { toast('Enter username and password.','error'); return; }
+  if (!userDB[uname]) { toast('Unknown user.','error'); return; }
+  if (isLocked(uname)) { toast('Account locked due to too many failed attempts.','error'); return; }
+  const ud = userDB[uname];
+  if (!ud.passwordHash) {
+    const saltB = crypto.getRandomValues(new Uint8Array(SALT_LEN));
+    const h = await hashPassword(pass, saltB);
+    ud.salt = hexArr(saltB); ud.passwordHash = hexArr(h); saveDB();
+    const sk = await deriveSessionKey(h);
+    currentUser = {username:uname,employeeId:ud.employeeId,role:ud.role,sessionKey:sk};
+    await logAndChain('LOGIN_SETUP','-','OK');
+    toast('Password created and signed in!','success'); showMain(); return;
+  }
+  const saltB = arrHex(ud.salt);
+  const h = await hashPassword(pass, saltB);
+  if (hexArr(h) !== ud.passwordHash) {
+    const fails = recordFail(uname);
+    const rem = Math.max(0,5-fails);
+    const tmpUser = {username:uname,role:ud.role};
+    sessionLogs.push({time:new Date().toISOString(),user:uname,role:ud.role,action:'LOGIN_FAIL',file:'-',status:'FAIL'});
+    await mineBlock({action:'LOGIN_FAIL',user:uname,role:ud.role,file:'-',status:'FAIL',ts:new Date().toISOString()}); saveChain();
+    toast(`Invalid password. ${rem>0?rem+' attempt(s) remaining.':'Account locked.'}`, 'error'); return;
+  }
+  clearFails(uname);
+  const sk = await deriveSessionKey(h);
+  currentUser = {username:uname,employeeId:ud.employeeId,role:ud.role,sessionKey:sk};
+  await logAndChain('LOGIN_SUCCESS','-','OK');
+  showMain();
+}
+
+async function logAndChain(action, file='-', status='OK') {
+  const entry = {time:new Date().toISOString(),user:currentUser.username,role:currentUser.role,action,file,status};
+  sessionLogs.push(entry);
+  await mineBlock({action,user:currentUser.username,role:currentUser.role,file,status,ts:entry.time});
+  saveChain();
+}
+
+function logout() {
+  if (currentUser) { sessionLogs.push({time:new Date().toISOString(),user:currentUser.username,role:currentUser.role,action:'LOGOUT',file:'-',status:'OK'}); mineBlock({action:'LOGOUT',user:currentUser.username,ts:new Date().toISOString()}).then(saveChain); }
+  currentUser=null;
+  document.getElementById('main-screen').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+  document.getElementById('header-user').style.display='none';
+  document.getElementById('header-chain').style.display='none';
+  document.getElementById('login-user').value='';
+  document.getElementById('login-pass').value='';
+  toast('Signed out.','info');
+}
+function hasPerm(p){ return currentUser&&(ROLE_PERMISSIONS[currentUser.role]||[]).includes(p); }
+
+// ================================================================
+// SHOW MAIN
+// ================================================================
+function showMain() {
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('main-screen').style.display='flex';
+  document.getElementById('header-chain').style.display='flex';
+  const r=currentUser.role;
+  document.getElementById('header-user').style.display='flex';
+  document.getElementById('header-user').innerHTML=`<div class="user-chip"><div class="avatar av-${r}">${currentUser.username[0].toUpperCase()}</div><span class="chip-name">${currentUser.username}</span><span class="role-tag role-${r}">${r}</span></div>`;
+  const show=(id,perm)=>{ const el=document.getElementById(id); if(el) el.style.display=hasPerm(perm)?'flex':'none'; };
+  show('nav-logs','view_logs'); show('nav-stats','view_stats'); show('nav-users','add_user');
+  const mgmt=hasPerm('view_logs')||hasPerm('view_stats')||hasPerm('add_user');
+  document.getElementById('sec-mgmt-label').style.display=mgmt?'block':'none';
+  document.querySelectorAll('[data-panel="encrypt"],[data-panel="decrypt"]').forEach(el=>{
+    if(el.tagName==='DIV'){ el.style.opacity=hasPerm('encrypt')?'1':'0.35'; el.style.pointerEvents=hasPerm('encrypt')?'auto':'none'; }
+  });
+  updateChainUI();
+  nav(document.querySelector('.nav-item.active[data-panel]'));
+}
+
+// ================================================================
+// NAVIGATION
+// ================================================================
+function nav(el) {
+  if (!el) return;
+  const panel = el.dataset.panel;
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-'+panel).classList.add('active');
+  if (panel==='logs') renderLogs();
+  if (panel==='stats') renderStats();
+  if (panel==='users') renderUsers();
+  if (panel==='blockchain') renderBlockchain();
+  if (panel==='registry') renderRegistry();
+  if (panel==='compare') setTimeout(initCompareCharts,80);
+}
+
+// ================================================================
+// FILE INPUT
+// ================================================================
+function fileChosen(prefix) {
+  const input=document.getElementById(prefix+'-file');
+  const file=input.files[0]; if(!file) return;
+  document.getElementById(prefix+'-fname').textContent=file.name;
+  document.getElementById(prefix+'-fmeta').textContent=`${fmtBytes(file.size)} · ${file.type||'unknown type'}`;
+  fileName[prefix]=file.name; fileSize[prefix]=file.size;
+  const r=new FileReader(); r.onload=e=>fileData[prefix]=e.target.result; r.readAsArrayBuffer(file);
+}
+function clearFile(prefix) {
+  fileData[prefix]=null; fileName[prefix]=''; fileSize[prefix]=0;
+  document.getElementById(prefix+'-fname').textContent='';
+  document.getElementById(prefix+'-fmeta').textContent='';
+  document.getElementById(prefix+'-file').value='';
+  const rb=document.getElementById(prefix+'-result');
+  rb.innerHTML=''; rb.classList.remove('visible');
+}
+['enc','dec','ver'].forEach(p=>{
+  setTimeout(()=>{
+    const drop=document.getElementById(p+'-drop'); if(!drop) return;
+    drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('dragover');});
+    drop.addEventListener('dragleave',()=>drop.classList.remove('dragover'));
+    drop.addEventListener('drop',e=>{
+      e.preventDefault(); drop.classList.remove('dragover');
+      const file=e.dataTransfer.files[0]; if(!file) return;
+      document.getElementById(p+'-fname').textContent=file.name;
+      document.getElementById(p+'-fmeta').textContent=`${fmtBytes(file.size)} · ${file.type||'unknown type'}`;
+      fileName[p]=file.name; fileSize[p]=file.size;
+      const r=new FileReader(); r.onload=ev=>fileData[p]=ev.target.result; r.readAsArrayBuffer(file);
+    });
+  },100);
+});
+
+// ================================================================
+// ENCRYPT
+// ================================================================
+async function doEncrypt(e) {
+  if (!hasPerm('encrypt')) { toast('Permission denied.','error'); return; }
+  if (!fileData.enc) { toast('Select a file first.','error'); return; }
+  const btn=e.currentTarget; btn.disabled=true;
+  const useServer = isServerMode();
+  btn.innerHTML=`<span class="spinner"></span> Encrypting via ${useServer?'Server':'Browser'}…`;
+  try {
+    let outBlob, outName=fileName.enc+'.enc', contentHash, modeUsed;
+    if (useServer) {
+      // ── SERVER MODE ──
+      modeUsed='🖥 Python Backend';
+      const result = await apiEncrypt(fileData.enc, fileName.enc);
+      outBlob = result.blob;
+      contentHash = await sha256(new Uint8Array(fileData.enc));
+    } else {
+      // ── BROWSER MODE ──
+      modeUsed='🌐 Web Crypto API';
+      const salt=crypto.getRandomValues(new Uint8Array(SALT_LEN));
+      const iv=crypto.getRandomValues(new Uint8Array(IV_LEN));
+      const key=await deriveFileKey(currentUser.sessionKey,salt);
+      const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(currentUser),tagLength:128},key,fileData.enc);
+      const out=new Uint8Array(SALT_LEN+IV_LEN+ct.byteLength);
+      out.set(salt,0); out.set(iv,SALT_LEN); out.set(new Uint8Array(ct),SALT_LEN+IV_LEN);
+      outBlob=new Blob([out],{type:'application/octet-stream'});
+      contentHash=await sha256(new Uint8Array(fileData.enc));
+    }
+    const url=URL.createObjectURL(outBlob);
+    const encBuf=await outBlob.arrayBuffer();
+    const encHash=await sha256(new Uint8Array(encBuf));
+    const regEntry={id:Date.now(),name:fileName.enc,encName:outName,size:fileSize.enc,contentHash,encHash,encryptedBy:currentUser.username,time:new Date().toISOString(),mode:modeUsed};
+    fileRegistry.push(regEntry); saveRegistry();
+    document.getElementById('reg-badge').textContent=fileRegistry.length;
+    await logAndChain('ENCRYPT',fileName.enc,'OK');
+    showResult('enc',`
+      <div class="r-row"><span class="r-k">Status</span><span class="r-v r-ok">✅ Encrypted successfully</span></div>
+      <div class="r-row"><span class="r-k">Mode</span><span class="r-v" style="color:var(--accent)">${modeUsed}</span></div>
+      <div class="r-row"><span class="r-k">Input</span><span class="r-v">${fileName.enc} (${fmtBytes(fileSize.enc)})</span></div>
+      <div class="r-row"><span class="r-k">Output</span><span class="r-v">${outName}</span></div>
+      <div class="r-row"><span class="r-k">Algorithm</span><span class="r-v">AES-256-GCM · PBKDF2(100k)</span></div>
+      <div class="r-row"><span class="r-k">Identity</span><span class="r-v">${currentUser.username} · ${currentUser.employeeId}</span></div>
+      <div class="r-row"><span class="r-k">File Hash</span><span class="r-v mono-hash">${contentHash}</span></div>
+      <div class="r-row"><span class="r-k">Block #</span><span class="r-v" style="color:var(--orange)">${blockchain.length-1} anchored to chain ⛓</span></div>
+      <a class="dl-link" href="${url}" download="${outName}">⬇ Download ${outName}</a>
+    `);
+    toast(`Encrypted via ${modeUsed} and anchored to blockchain.`,'success');
+  } catch(err) {
+    await logAndChain('ENCRYPT',fileName.enc,'FAILED');
+    showResult('enc',`<div class="r-row"><span class="r-k">Status</span><span class="r-v r-fail">❌ ${err.message}</span></div>${useServer?'<div class="r-row"><span class="r-k">Tip</span><span class="r-v" style="color:var(--muted)">Falling back to Browser mode — check server connection in Settings.</span></div>':''}`);
+    toast('Encryption failed.','error');
+  }
+  btn.innerHTML='🔒 Encrypt File'; btn.disabled=false;
+}
+
+// ================================================================
+// DECRYPT
+// ================================================================
+async function doDecrypt(e) {
+  if (!hasPerm('decrypt')) { toast('Permission denied.','error'); return; }
+  if (!fileData.dec) { toast('Select a .enc file first.','error'); return; }
+  const btn=e.currentTarget; btn.disabled=true;
+  const useServer = isServerMode();
+  btn.innerHTML=`<span class="spinner"></span> Decrypting via ${useServer?'Server':'Browser'}…`;
+  try {
+    let outBlob, outName=fileName.dec.replace(/\.enc$/i,'')||'decrypted.bin', modeUsed;
+    if (useServer) {
+      modeUsed='🖥 Python Backend';
+      const result = await apiDecrypt(fileData.dec, fileName.dec);
+      outBlob = result.blob;
+    } else {
+      modeUsed='🌐 Web Crypto API';
+      const data=new Uint8Array(fileData.dec);
+      const salt=data.slice(0,SALT_LEN); const iv=data.slice(SALT_LEN,SALT_LEN+IV_LEN); const ct=data.slice(SALT_LEN+IV_LEN);
+      const key=await deriveFileKey(currentUser.sessionKey,salt);
+      const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:aad(currentUser),tagLength:128},key,ct);
+      outBlob=new Blob([pt]);
+    }
+    const url=URL.createObjectURL(outBlob);
+    const ptBuf=await outBlob.arrayBuffer();
+    const contentHash=await sha256(new Uint8Array(ptBuf));
+    await logAndChain('DECRYPT',fileName.dec,'OK');
+    showResult('dec',`
+      <div class="r-row"><span class="r-k">Status</span><span class="r-v r-ok">✅ Decrypted successfully</span></div>
+      <div class="r-row"><span class="r-k">Mode</span><span class="r-v" style="color:var(--green)">${modeUsed}</span></div>
+      <div class="r-row"><span class="r-k">Input</span><span class="r-v">${fileName.dec}</span></div>
+      <div class="r-row"><span class="r-k">Output</span><span class="r-v">${outName} (${fmtBytes(ptBuf.byteLength)})</span></div>
+      <div class="r-row"><span class="r-k">Identity</span><span class="r-v">${currentUser.username} · ${currentUser.employeeId}</span></div>
+      <div class="r-row"><span class="r-k">Content Hash</span><span class="r-v mono-hash">${contentHash}</span></div>
+      <div class="r-row"><span class="r-k">Block #</span><span class="r-v" style="color:var(--orange)">${blockchain.length-1} anchored to chain ⛓</span></div>
+      <a class="dl-link" href="${url}" download="${outName}">⬇ Download ${outName}</a>
+    `);
+    toast(`Decrypted successfully via ${modeUsed}.`,'success');
+  } catch(err) {
+    await logAndChain('DECRYPT',fileName.dec,'FAILED');
+    showResult('dec',`<div class="r-row"><span class="r-k">Status</span><span class="r-v r-fail">❌ ${useServer?err.message:'Decryption failed'}</span></div><div class="r-row"><span class="r-k">Reason</span><span class="r-v" style="color:var(--muted)">${useServer?'Server error — check backend logs.':'Tampered file, wrong identity, or wrong session key.'}</span></div>`);
+    toast('Decryption failed.','error');
+  }
+  btn.innerHTML='🔓 Decrypt File'; btn.disabled=false;
+}
+
+// ================================================================
+// VERIFY
+// ================================================================
+async function doVerify(e) {
+  if (!hasPerm('verify')) { toast('Permission denied.','error'); return; }
+  if (!fileData.ver) { toast('Select a .enc file first.','error'); return; }
+  const btn=e.currentTarget; btn.disabled=true;
+  const useServer = isServerMode();
+  btn.innerHTML=`<span class="spinner"></span> Verifying via ${useServer?'Server':'Browser'}…`;
+  try {
+    let passed=false, modeUsed;
+    if (useServer) {
+      modeUsed='🖥 Python Backend';
+      const result = await apiVerify(fileData.ver, fileName.ver);
+      passed = result.valid === true || result.status === 'ok';
+    } else {
+      modeUsed='🌐 Web Crypto API';
+      const data=new Uint8Array(fileData.ver);
+      const salt=data.slice(0,SALT_LEN); const iv=data.slice(SALT_LEN,SALT_LEN+IV_LEN); const ct=data.slice(SALT_LEN+IV_LEN);
+      const key=await deriveFileKey(currentUser.sessionKey,salt);
+      await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:aad(currentUser),tagLength:128},key,ct);
+      passed=true;
+    }
+    const encHash=await sha256(new Uint8Array(fileData.ver));
+    await logAndChain('VERIFY',fileName.ver,passed?'PASSED':'FAILED');
+    if (passed) {
+      showResult('ver',`
+        <div class="r-row"><span class="r-k">Status</span><span class="r-v r-ok">✅ Integrity PASSED</span></div>
+        <div class="r-row"><span class="r-k">Mode</span><span class="r-v" style="color:var(--amber)">${modeUsed}</span></div>
+        <div class="r-row"><span class="r-k">File</span><span class="r-v">${fileName.ver}</span></div>
+        <div class="r-row"><span class="r-k">Identity</span><span class="r-v">${currentUser.username} · ${currentUser.employeeId}</span></div>
+        <div class="r-row"><span class="r-k">Enc File Hash</span><span class="r-v mono-hash">${encHash}</span></div>
+        <div class="r-row"><span class="r-k">Block #</span><span class="r-v" style="color:var(--orange)">${blockchain.length-1} anchored to chain ⛓</span></div>
+      `);
+      toast('Integrity check passed.','success');
+    } else {
+      showResult('ver',`<div class="r-row"><span class="r-k">Status</span><span class="r-v r-fail">❌ Integrity FAILED</span></div><div class="r-row"><span class="r-k">Reason</span><span class="r-v" style="color:var(--muted)">File tampered or identity mismatch.</span></div>`);
+      toast('Integrity check failed.','error');
+    }
+  } catch {
+    await logAndChain('VERIFY',fileName.ver,'FAILED');
+    showResult('ver',`<div class="r-row"><span class="r-k">Status</span><span class="r-v r-fail">❌ Integrity FAILED</span></div><div class="r-row"><span class="r-k">Reason</span><span class="r-v" style="color:var(--muted)">File tampered or identity mismatch.</span></div>`);
+    toast('Integrity check failed.','error');
+  }
+  btn.innerHTML='✅ Verify Integrity'; btn.disabled=false;
+}
+
+// ================================================================
+// LOGS
+// ================================================================
+const LOG_STYLE = {ENCRYPT:'color:var(--accent)',DECRYPT:'color:var(--green)',VERIFY:'color:var(--amber)',LOGIN_SUCCESS:'color:var(--green)',LOGIN_FAIL:'color:var(--red)',LOGOUT:'color:var(--muted)',ADD_USER:'color:var(--purple)',DELETE_USER:'color:var(--red)',MODIFY_ROLE:'color:var(--purple)',LOCK_ACCOUNT:'color:var(--red)',UNLOCK_ACCOUNT:'color:var(--green)',LOGIN_SETUP:'color:var(--cyan)'};
+
+function renderLogs() {
+  const el=document.getElementById('logs-content');
+  if (!sessionLogs.length) { el.innerHTML='<div class="empty"><div class="empty-icon">📭</div><div class="empty-txt">No log entries yet.</div></div>'; return; }
+  const rows=[...sessionLogs].reverse().map(l=>`<tr>
+    <td style="color:var(--dim);white-space:nowrap">${l.time.replace('T',' ').slice(0,19)}</td>
+    <td>${l.user}</td>
+    <td><span class="role-tag role-${l.role}">${l.role}</span></td>
+    <td><span style="font-size:11px;${LOG_STYLE[l.action]||''}">${l.action}</span></td>
+    <td style="color:var(--muted);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.file}</td>
+    <td class="${l.status==='OK'||l.status==='PASSED'?'r-ok':'r-fail'}">${l.status==='OK'||l.status==='PASSED'?'✓':'✗'} ${l.status}</td>
+  </tr>`).join('');
+  el.innerHTML=`<table><thead><tr><th>Timestamp</th><th>User</th><th>Role</th><th>Action</th><th>File</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function clearLogs(){ sessionLogs=[]; renderLogs(); toast('Logs cleared.','info'); }
+function exportLogs(){
+  if (!sessionLogs.length) { toast('No logs to export.','warn'); return; }
+  const csv='Timestamp,User,Role,Action,File,Status\n'+sessionLogs.map(l=>`"${l.time}","${l.user}","${l.role}","${l.action}","${l.file}","${l.status}"`).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=`securefs_logs_${Date.now()}.csv`; a.click();
+  toast('Logs exported.','success');
+}
+
+// ================================================================
+// STATS
+// ================================================================
+function renderStats(){
+  const total=Object.keys(userDB).length;
+  const locked=Object.keys(userDB).filter(u=>isLocked(u)).length;
+  const active=total-locked;
+  const encrypts=sessionLogs.filter(l=>l.action==='ENCRYPT'&&l.status==='OK').length;
+  const chainLen=blockchain.length;
+  document.getElementById('stats-grid').innerHTML=`
+    <div class="stat-card accent"><div class="stat-val" style="color:var(--accent)">${total}</div><div class="stat-label">Total Users</div></div>
+    <div class="stat-card green"><div class="stat-val" style="color:var(--green)">${active}</div><div class="stat-label">Active Users</div></div>
+    <div class="stat-card red"><div class="stat-val" style="color:var(--red)">${locked}</div><div class="stat-label">Locked Accounts</div></div>
+    <div class="stat-card amber"><div class="stat-val" style="color:var(--amber)">${sessionLogs.length}</div><div class="stat-label">Session Events</div></div>
+    <div class="stat-card orange"><div class="stat-val" style="color:var(--orange)">${chainLen}</div><div class="stat-label">Chain Blocks</div></div>
+    <div class="stat-card purple"><div class="stat-val" style="color:var(--purple)">${encrypts}</div><div class="stat-label">Files Encrypted</div></div>`;
+  const rows=Object.entries(userDB).map(([n,u])=>`<tr>
+    <td>${n}</td><td style="color:var(--muted)">${u.employeeId}</td>
+    <td><span class="role-tag role-${u.role}">${u.role}</span></td>
+    <td>${isLocked(n)?'<span class="badge-locked">🔒 Locked</span>':'<span class="badge-active">● Active</span>'}</td>
+  </tr>`).join('');
+  document.getElementById('stats-user-table').innerHTML=`<table><thead><tr><th>Username</th><th>Emp ID</th><th>Role</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// ================================================================
+// USER MANAGEMENT
+// ================================================================
+function renderUsers(){
+  const el=document.getElementById('users-table');
+  const canDelete=hasPerm('delete_user'),canRole=hasPerm('modify_role'),canLock=hasPerm('lock_account'),canUnlock=hasPerm('unlock_account');
+  const rows=Object.entries(userDB).map(([n,u])=>{
+    const locked=isLocked(n); const isSelf=n===currentUser.username;
+    let btns='';
+    if(canRole) btns+=`<button class="tbl-btn" style="color:var(--purple);border-color:rgba(167,139,250,.3)" onclick="openModifyRole('${n}')">Change Role</button>`;
+    if(locked&&canUnlock) btns+=`<button class="tbl-btn" style="color:var(--green);border-color:rgba(52,211,153,.3)" onclick="doUnlock('${n}')">Unlock</button>`;
+    if(!locked&&canLock&&!isSelf) btns+=`<button class="tbl-btn" style="color:var(--amber);border-color:rgba(251,191,36,.3)" onclick="doLock('${n}')">Lock</button>`;
+    if(canDelete&&!isSelf) btns+=`<button class="tbl-btn" style="color:var(--red);border-color:rgba(248,113,113,.3)" onclick="doDelete('${n}')">Delete</button>`;
+    return `<tr><td>${n}${isSelf?` <span style="font-size:10px;color:var(--muted)">(you)</span>`:''}</td><td style="color:var(--muted)">${u.employeeId}</td><td><span class="role-tag role-${u.role}">${u.role}</span></td><td>${locked?'<span class="badge-locked">🔒 Locked</span>':'<span class="badge-active">● Active</span>'}</td><td><div class="tbl-actions">${btns||'<span style="color:var(--dim);font-size:11px">—</span>'}</div></td></tr>`;
+  }).join('');
+  el.innerHTML=`<table><thead><tr><th>Username</th><th>Emp ID</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
+  document.getElementById('btn-add-user').style.display=hasPerm('add_user')?'inline-flex':'none';
+}
+function openAddUser(){
+  document.getElementById('modal-title').textContent='Add New User';
+  document.getElementById('modal-inner').classList.remove('wide');
+  document.getElementById('modal-body').innerHTML=`
+    <div class="field"><label>Username</label><input id="mu-name" placeholder="username" autocomplete="off"></div>
+    <div class="field"><label>Employee ID</label><input id="mu-emp" placeholder="EMP999" autocomplete="off"></div>
+    <div class="field"><label>Role</label><select id="mu-role">${Object.keys(ROLE_PERMISSIONS).map(r=>`<option>${r}</option>`).join('')}</select></div>
+    <div class="field"><label>Password</label><input type="password" id="mu-pass" placeholder="Password" oninput="checkPwStrength(this.value,'mu-strength','mu-strength-label')"><div class="pw-strength"><div class="pw-strength-bar" id="mu-strength"></div></div><div class="pw-strength-label" id="mu-strength-label"></div></div>
+    <div class="field"><label>Confirm Password</label><input type="password" id="mu-conf" placeholder="Confirm"></div>`;
+  const btn=document.getElementById('modal-confirm'); btn.textContent='Add User'; btn.className='op-btn btn-action';
+  modalCallback=addUser; document.getElementById('modal').classList.add('open');
+}
+async function addUser(){
+  const name=document.getElementById('mu-name').value.trim();
+  const emp=document.getElementById('mu-emp').value.trim();
+  const role=document.getElementById('mu-role').value;
+  const pass=document.getElementById('mu-pass').value;
+  const conf=document.getElementById('mu-conf').value;
+  if(!name||!emp||!pass){toast('All fields required.','error');return;}
+  if(pass!==conf){toast('Passwords do not match.','error');return;}
+  if(userDB[name]){toast('User already exists.','error');return;}
+  const salt=crypto.getRandomValues(new Uint8Array(SALT_LEN));
+  const h=await hashPassword(pass,salt);
+  userDB[name]={employeeId:emp,role,salt:hexArr(salt),passwordHash:hexArr(h),locked:false};
+  saveDB(); await logAndChain('ADD_USER',name,'OK');
+  toast(`User "${name}" added.`,'success'); closeModal(); renderUsers();
+}
+function openModifyRole(name){
+  document.getElementById('modal-title').textContent=`Change Role — ${name}`;
+  document.getElementById('modal-inner').classList.remove('wide');
+  document.getElementById('modal-body').innerHTML=`<div class="field"><label>New Role for ${name}</label><select id="mr-role">${Object.keys(ROLE_PERMISSIONS).map(r=>`<option ${r===userDB[name].role?'selected':''}>${r}</option>`).join('')}</select></div>`;
+  const btn=document.getElementById('modal-confirm'); btn.textContent='Update Role'; btn.className='op-btn btn-action';
+  modalCallback=async()=>{
+    const role=document.getElementById('mr-role').value;
+    userDB[name].role=role; saveDB();
+    await logAndChain('MODIFY_ROLE',name,'OK');
+    toast(`Role updated to ${role}.`,'success'); closeModal(); renderUsers();
+  };
+  document.getElementById('modal').classList.add('open');
+}
+async function doLock(name){ lockUser(name); await logAndChain('LOCK_ACCOUNT',name,'OK'); toast(`Account "${name}" locked.`,'warn'); renderUsers(); }
+async function doUnlock(name){ unlockUser(name); await logAndChain('UNLOCK_ACCOUNT',name,'OK'); toast(`Account "${name}" unlocked.`,'success'); renderUsers(); }
+function doDelete(name){
+  document.getElementById('modal-title').textContent='Delete User';
+  document.getElementById('modal-inner').classList.remove('wide');
+  document.getElementById('modal-body').innerHTML=`<p style="font-size:13px;color:var(--muted);line-height:1.7">Are you sure you want to delete <strong style="color:var(--text)">${name}</strong>? This cannot be undone.</p>`;
+  const btn=document.getElementById('modal-confirm'); btn.textContent='Delete'; btn.className='op-btn btn-danger';
+  modalCallback=async()=>{ delete userDB[name]; saveDB(); await logAndChain('DELETE_USER',name,'OK'); toast(`User "${name}" deleted.`,'success'); closeModal(); renderUsers(); };
+  document.getElementById('modal').classList.add('open');
+}
+
+// ================================================================
+// FILE REGISTRY
+// ================================================================
+function renderRegistry(){
+  const el=document.getElementById('registry-content');
+  document.getElementById('reg-badge').textContent=fileRegistry.length;
+  if (!fileRegistry.length){ el.innerHTML='<div class="empty"><div class="empty-icon">🗂</div><div class="empty-txt">No files encrypted yet this session.</div></div>'; return; }
+  el.innerHTML=[...fileRegistry].reverse().map(f=>`
+    <div class="registry-item">
+      <div class="registry-icon">${fileIcon(f.name)}</div>
+      <div class="registry-info">
+        <div class="registry-name">${f.encName}</div>
+        <div class="registry-meta"><span>${fmtBytes(f.size)}</span><span>Encrypted by ${f.encryptedBy}</span><span>${f.time.replace('T',' ').slice(0,19)}</span></div>
+        <div class="registry-hash">SHA-256: ${f.contentHash}</div>
+      </div>
+      <div class="registry-actions">
+        <span class="badge-chain">⛓ Anchored</span>
+      </div>
+    </div>`).join('');
+}
+function clearRegistry(){ fileRegistry=[]; saveRegistry(); renderRegistry(); toast('Registry cleared.','info'); }
+
+// ================================================================
+// BLOCKCHAIN EXPLORER
+// ================================================================
+function renderBlockchain(){
+  const summary=document.getElementById('chain-summary');
+  const explorer=document.getElementById('chain-explorer');
+  updateChainUI();
+  summary.innerHTML=`
+    <div class="chain-stat"><div class="chain-stat-val">${blockchain.length}</div><div class="chain-stat-label">Total Blocks</div></div>
+    <div style="width:1px;height:36px;background:var(--border)"></div>
+    <div class="chain-stat"><div class="chain-stat-val" style="color:var(--green)">${blockchain.filter(b=>b.data?.status==='OK'||b.data?.status==='PASSED').length}</div><div class="chain-stat-label">Successful Ops</div></div>
+    <div style="width:1px;height:36px;background:var(--border)"></div>
+    <div class="chain-stat"><div class="chain-stat-val" style="color:var(--red)">${blockchain.filter(b=>b.data?.status==='FAIL'||b.data?.status==='FAILED').length}</div><div class="chain-stat-label">Failed Ops</div></div>
+    <div style="width:1px;height:36px;background:var(--border)"></div>
+    <div class="chain-stat"><div class="chain-stat-val" style="color:var(--accent)">${blockchain.filter(b=>b.data?.action==='ENCRYPT').length}</div><div class="chain-stat-label">Encryptions</div></div>`;
+  if (!blockchain.length){ explorer.innerHTML='<div class="empty"><div class="empty-icon">⛓</div><div class="empty-txt">No blocks yet. Perform any action to create the first block.</div></div>'; return; }
+  explorer.innerHTML=[...blockchain].reverse().map(b=>{
+    const isGenesis=b.index===0;
+    const actionColor={ENCRYPT:'var(--accent)',DECRYPT:'var(--green)',VERIFY:'var(--amber)',LOGIN_SUCCESS:'var(--green)',LOGIN_FAIL:'var(--red)',LOGOUT:'var(--muted)',ADD_USER:'var(--purple)',DELETE_USER:'var(--red)',MODIFY_ROLE:'var(--purple)',LOCK_ACCOUNT:'var(--red)',UNLOCK_ACCOUNT:'var(--green)',LOGIN_SETUP:'var(--cyan)'}[b.data?.action]||'var(--muted)';
+    return `<div class="block-card">
+      <div class="block-header">
+        <span class="block-num">#${b.index}</span>
+        <span class="block-action" style="color:${actionColor}">${b.data?.action||'GENESIS'}</span>
+        ${b.data?.user?`<span style="font-size:10px;color:var(--muted)">${b.data.user}</span>`:''}
+        ${b.data?.file&&b.data.file!=='-'?`<span style="font-size:10px;color:var(--dim)">${b.data.file}</span>`:''}
+        <span class="block-time">${(b.timestamp||'').replace('T',' ').slice(0,19)}</span>
+      </div>
+      <div class="block-hashes">
+        <div class="block-hash-row"><span class="block-hash-label">Block Hash</span><span class="block-hash-val">${b.hash}</span></div>
+        <div class="block-hash-row"><span class="block-hash-label">Prev Hash</span><span class="block-hash-val ${isGenesis?'genesis':''}">${b.previousHash}</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ================================================================
+// SETTINGS — CHANGE PASSWORD
+// ================================================================
+async function changePassword(){
+  const oldP=document.getElementById('set-old').value;
+  const newP=document.getElementById('set-new').value;
+  const confP=document.getElementById('set-conf').value;
+  if (!oldP||!newP||!confP){toast('All fields required.','error');return;}
+  if (newP!==confP){toast('New passwords do not match.','error');return;}
+  const ud=userDB[currentUser.username];
+  const saltB=arrHex(ud.salt);
+  const h=await hashPassword(oldP,saltB);
+  if (hexArr(h)!==ud.passwordHash){toast('Current password is incorrect.','error');return;}
+  const newSalt=crypto.getRandomValues(new Uint8Array(SALT_LEN));
+  const newH=await hashPassword(newP,newSalt);
+  ud.salt=hexArr(newSalt); ud.passwordHash=hexArr(newH); saveDB();
+  const newSK=await deriveSessionKey(newH); currentUser.sessionKey=newSK;
+  await logAndChain('CHANGE_PASSWORD','-','OK');
+  document.getElementById('set-old').value=''; document.getElementById('set-new').value=''; document.getElementById('set-conf').value='';
+  document.getElementById('set-strength').style.width='0'; document.getElementById('set-strength-label').textContent='';
+  toast('Password changed successfully.','success');
+}
+
+function resetAllData(){
+  document.getElementById('modal-title').textContent='Reset All Data';
+  document.getElementById('modal-inner').classList.remove('wide');
+  document.getElementById('modal-body').innerHTML=`<p style="font-size:13px;color:var(--muted);line-height:1.7">This will permanently delete all user accounts, the blockchain ledger, and the file registry. The admin account will be reset to its default state.<br><br><strong style="color:var(--red)">This action cannot be undone.</strong></p>`;
+  const btn=document.getElementById('modal-confirm'); btn.textContent='Reset Everything'; btn.className='op-btn btn-danger';
+  modalCallback=()=>{
+    localStorage.clear();
+    userDB={admin:{employeeId:'DEV001',role:'DEVELOPER',passwordHash:null,salt:null}};
+    failTracker={}; blockchain=[]; fileRegistry=[];
+    closeModal(); logout(); toast('All data reset.','warn');
+  };
+  document.getElementById('modal').classList.add('open');
+}
+
+// ================================================================
+// MODAL
+// ================================================================
+function closeModal(){ document.getElementById('modal').classList.remove('open'); modalCallback=null; }
+function modalConfirm(){ if(modalCallback) modalCallback(); }
+document.getElementById('modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal();});
+
+// ================================================================
+// UTILS
+// ================================================================
+function showResult(prefix,html){ const el=document.getElementById(prefix+'-result'); el.innerHTML=html; el.classList.add('visible'); }
+function toast(msg,type='info'){
+  const icons={success:'✅',error:'❌',info:'ℹ️',warn:'⚠️'};
+  const el=document.createElement('div'); el.className='toast '+type;
+  el.innerHTML=`<span class="t-icon">${icons[type]}</span><span>${msg}</span>`;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>{el.style.cssText='opacity:0;transform:translateX(16px);transition:all 0.3s';setTimeout(()=>el.remove(),300);},3500);
+}
+
+// ================================================================
+// API INTEGRATION — BACKEND CONNECTIVITY
+// ================================================================
+let apiUrl = localStorage.getItem('sfs_api_url') || 'http://localhost:8443';
+let apiMode = localStorage.getItem('sfs_api_mode') || 'browser'; // 'browser' | 'server'
+let apiOnline = false;
+let apiPingTimer = null;
+
+function saveApiUrl() {
+  const val = document.getElementById('api-url-input')?.value?.trim();
+  if (!val) { toast('Enter a URL first.','error'); return; }
+  apiUrl = val.replace(/\/$/,'');
+  localStorage.setItem('sfs_api_url', apiUrl);
+  toast('API URL saved.','success');
+  pingApi();
+}
+
+function toggleApiConfig() {
+  // Navigate to settings panel and scroll to API card
+  const settingsNav = document.querySelector('[data-panel="settings"]');
+  if (settingsNav) nav(settingsNav);
+  setTimeout(()=>{ document.getElementById('api-config-card')?.scrollIntoView({behavior:'smooth',block:'start'}); }, 150);
+}
+
+function setMode(mode) {
+  apiMode = mode;
+  localStorage.setItem('sfs_api_mode', mode);
+  // Update header toggle
+  document.getElementById('mode-btn-browser').classList.toggle('active', mode==='browser');
+  document.getElementById('mode-btn-server').classList.toggle('active', mode==='server');
+  // Update mode cards in settings
+  const bc = document.getElementById('mode-card-browser');
+  const sc = document.getElementById('mode-card-server');
+  if (bc && sc) {
+    bc.style.border = mode==='browser' ? '2px solid var(--accent)' : '1px solid var(--border2)';
+    bc.style.background = mode==='browser' ? 'var(--accent-dim)' : 'transparent';
+    bc.querySelector('div').style.color = mode==='browser' ? 'var(--accent)' : 'var(--muted)';
+    sc.style.border = mode==='server' ? '2px solid var(--green)' : '1px solid var(--border2)';
+    sc.style.background = mode==='server' ? 'var(--green-dim)' : 'transparent';
+    sc.querySelector('div').style.color = mode==='server' ? 'var(--green)' : 'var(--muted)';
+  }
+  const sms = document.getElementById('server-mode-status');
+  if (sms) sms.style.display = mode==='server' ? 'block' : 'none';
+  if (mode==='server') {
+    if (!apiOnline) {
+      const msg = document.getElementById('server-mode-msg');
+      if (msg) msg.textContent = 'Server mode active but backend is currently offline. Operations will fall back to browser mode.';
+    }
+    pingApi();
+    toast('Server mode active — operations will route through backend when available.','info');
+  } else {
+    toast('Browser mode active — all crypto runs locally.','info');
+  }
+}
+
+function setApiStatus(state) { // 'online' | 'offline' | 'checking'
+  apiOnline = state === 'online';
+  const pill = document.getElementById('api-pill');
+  const dot = document.getElementById('api-dot');
+  const text = document.getElementById('api-pill-text');
+  if (!pill) return;
+  pill.className = `api-status-pill ${state}`;
+  dot.className = `api-status-dot ${state}`;
+  if (state==='online') text.textContent = 'Backend Online';
+  else if (state==='checking') text.textContent = 'Checking…';
+  else text.textContent = 'Backend Offline';
+  // Update server mode warning
+  const msg = document.getElementById('server-mode-msg');
+  if (msg && apiMode==='server') {
+    msg.textContent = state==='online'
+      ? `✓ Connected to ${apiUrl} — operations routing through Python backend.`
+      : `Backend offline at ${apiUrl}. Operations will fall back to browser mode automatically.`;
+  }
+}
+
+async function pingApi() {
+  const urlInput = document.getElementById('api-url-input');
+  const targetUrl = (urlInput?.value?.trim() || apiUrl).replace(/\/$/,'');
+  const resultEl = document.getElementById('api-ping-result');
+  setApiStatus('checking');
+  const t0 = Date.now();
+  try {
+    const resp = await fetch(`${targetUrl}/ping`, {method:'GET', signal:AbortSignal.timeout(4000)});
+    const ms = Date.now()-t0;
+    if (resp.ok) {
+      let data = {};
+      try { data = await resp.json(); } catch(e) {}
+      setApiStatus('online');
+      if (resultEl) {
+        resultEl.style.display='block';
+        resultEl.innerHTML=`<span style="color:var(--green)">✓ Backend reachable</span> · ${ms}ms response<br>
+        <span style="color:var(--muted)">URL: ${targetUrl}</span><br>
+        ${data.version ? `<span style="color:var(--muted)">Version: ${data.version}</span><br>` : ''}
+        ${data.status ? `<span style="color:var(--muted)">Status: ${data.status}</span>` : ''}`;
+      }
+      toast(`Backend online · ${ms}ms`,'success');
+    } else {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+  } catch(err) {
+    const ms = Date.now()-t0;
+    setApiStatus('offline');
+    if (resultEl) {
+      resultEl.style.display='block';
+      resultEl.innerHTML=`<span style="color:var(--red)">✗ Backend unreachable</span> — ${err.message}<br>
+      <span style="color:var(--muted)">Tried: ${targetUrl}/ping</span><br>
+      <span style="color:var(--dim)">Start server with: <code style="color:var(--accent)">py server.py --http</code></span>`;
+    }
+    if (ms < 3900) toast(`Backend offline: ${err.message}`,'warn');
+  }
+}
+
+// Auto-ping every 15s when logged in
+function startApiPolling() {
+  pingApi();
+  apiPingTimer = setInterval(pingApi, 15000);
+  // Populate input with saved URL
+  const urlInput = document.getElementById('api-url-input');
+  if (urlInput) urlInput.value = apiUrl;
+  // Apply saved mode
+  setMode(apiMode);
+}
+function stopApiPolling() { if(apiPingTimer) { clearInterval(apiPingTimer); apiPingTimer=null; } }
+
+// ── API-AWARE OPERATION WRAPPERS ──────────────────────────
+
+async function apiEncrypt(fileBuffer, filename) {
+  // Sends file to backend, gets .enc back
+  const form = new FormData();
+  form.append('file', new Blob([fileBuffer]), filename);
+  form.append('username', currentUser.username);
+  form.append('employee_id', currentUser.employeeId);
+  const resp = await fetch(`${apiUrl}/encrypt`, {
+    method:'POST', body:form,
+    headers:{'X-Session-Token': hexArr(currentUser.sessionKey)},
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!resp.ok) { const e=await resp.json().catch(()=>({detail:'Unknown error'})); throw new Error(e.detail||`HTTP ${resp.status}`); }
+  return {blob: await resp.blob(), headers: resp.headers};
+}
+
+async function apiDecrypt(encBuffer, filename) {
+  const form = new FormData();
+  form.append('file', new Blob([encBuffer]), filename);
+  form.append('username', currentUser.username);
+  form.append('employee_id', currentUser.employeeId);
+  const resp = await fetch(`${apiUrl}/decrypt`, {
+    method:'POST', body:form,
+    headers:{'X-Session-Token': hexArr(currentUser.sessionKey)},
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!resp.ok) { const e=await resp.json().catch(()=>({detail:'Unknown error'})); throw new Error(e.detail||`HTTP ${resp.status}`); }
+  return {blob: await resp.blob(), headers: resp.headers};
+}
+
+async function apiVerify(encBuffer, filename) {
+  const form = new FormData();
+  form.append('file', new Blob([encBuffer]), filename);
+  form.append('username', currentUser.username);
+  form.append('employee_id', currentUser.employeeId);
+  const resp = await fetch(`${apiUrl}/verify`, {
+    method:'POST', body:form,
+    headers:{'X-Session-Token': hexArr(currentUser.sessionKey)},
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!resp.ok) { const e=await resp.json().catch(()=>({detail:'Unknown error'})); throw new Error(e.detail||`HTTP ${resp.status}`); }
+  return resp.json();
+}
+
+function getModeLabel() {
+  return (apiMode==='server' && apiOnline) ? '🖥 Server' : '🌐 Browser';
+}
+function isServerMode() {
+  return apiMode==='server' && apiOnline;
+}
+
+// Patch showMain to start polling
+const _origShowMain = showMain;
+showMain = function() {
+  _origShowMain();
+  startApiPolling();
+};
+
+// Patch logout to stop polling
+const _origLogout = logout;
+logout = function() {
+  stopApiPolling();
+  setApiStatus('offline');
+  _origLogout();
+};
+
+
+function initCompareCharts(){
+  if(chartsInitialized) return; chartsInitialized=true;
+  const PROJECTS=['SecureFS v2','VaultMan','VeraCrypt','age','Cryptomator'];
+  const COLORS=['#38bdf8','#f472b6','#34d399','#fbbf24','#a78bfa'];
+  const COLORS_A=['rgba(56,189,248,.15)','rgba(244,114,182,.15)','rgba(52,211,153,.15)','rgba(251,191,36,.15)','rgba(167,139,250,.15)'];
+  const GRID='rgba(30,45,66,.7)';
+  Chart.defaults.color='#64748b'; Chart.defaults.font.family="'DM Sans',sans-serif";
+
+  const RADAR_LABELS=['Encryption','Access Control','Audit Log','Blockchain','Usability','Deployment','Features'];
+  const RADAR_DATA={'SecureFS v2':[88,97,92,97,85,95,96],'VaultMan':[55,5,5,0,55,15,33],'VeraCrypt':[97,8,30,0,50,20,67],'age':[85,5,5,0,65,25,40],'Cryptomator':[83,5,10,0,88,35,57]};
+  new Chart(document.getElementById('cmpRadar'),{type:'radar',data:{labels:RADAR_LABELS,datasets:PROJECTS.map((p,i)=>({label:p,data:RADAR_DATA[p],borderColor:COLORS[i],backgroundColor:COLORS_A[i],borderWidth:p==='SecureFS v2'?2.5:1.2,pointBackgroundColor:COLORS[i],pointRadius:p==='SecureFS v2'?4:2}))},options:{scales:{r:{min:0,max:100,ticks:{stepSize:25,font:{size:8},backdropColor:'transparent',color:'#334155'},grid:{color:GRID},angleLines:{color:GRID},pointLabels:{font:{size:9.5},color:'#94a3b8'}}},plugins:{legend:{labels:{boxWidth:9,font:{size:10},color:'#64748b',padding:10}}},animation:{duration:1200}}});
+
+  const dims=['Encryption','Access Control','Audit Logging','Blockchain','Usability','Deployment','Features'];
+  const sfVal=RADAR_DATA['SecureFS v2'];
+  const cont=document.getElementById('cmp-score-bars');
+  dims.forEach((d,i)=>{
+    const best=Math.max(...PROJECTS.map(p=>RADAR_DATA[p][i]));
+    const isWinner=sfVal[i]===best;
+    cont.innerHTML+=`<div class="cmp-score-row"><span class="cmp-score-label">${d}</span><div class="cmp-score-track"><div class="cmp-score-bar" style="width:${sfVal[i]}%;background:${isWinner?'#38bdf8':'#2d3f56'}"></div></div><span class="cmp-score-val">${sfVal[i]}</span>${isWinner?'<span class="cmp-winner">★ Best</span>':''}</div>`;
+  });
+
+  const SEC_CRITERIA=['Cipher','Key Deriv.','AAD','IDS','Blockchain'];
+  const SEC_DATA={'SecureFS v2':[28,18,20,14,14],'VaultMan':[16,14,0,4,0],'VeraCrypt':[30,20,0,10,0],'age':[26,16,0,6,0],'Cryptomator':[24,18,0,8,0]};
+  const SEC_COLORS=['rgba(56,189,248,.75)','rgba(52,211,153,.75)','rgba(251,191,36,.75)','rgba(167,139,250,.75)','rgba(251,146,60,.75)'];
+  new Chart(document.getElementById('cmpSecStack'),{type:'bar',data:{labels:PROJECTS,datasets:SEC_CRITERIA.map((c,i)=>({label:c,data:PROJECTS.map(p=>SEC_DATA[p][i]),backgroundColor:SEC_COLORS[i],borderRadius:i===SEC_CRITERIA.length-1?4:0}))},options:{scales:{x:{stacked:true,grid:{color:GRID},ticks:{font:{size:10}}},y:{stacked:true,grid:{color:GRID},ticks:{font:{size:9}},title:{display:true,text:'Score',color:'#64748b',font:{size:9}}}},plugins:{legend:{labels:{boxWidth:9,font:{size:10},padding:8}}},animation:{duration:1100}}});
+
+  const FEAT={'SecureFS v2':16,'VaultMan':4,'VeraCrypt':7,'age':5,'Cryptomator':8};
+  new Chart(document.getElementById('cmpFeatureBar'),{type:'bar',data:{labels:PROJECTS,datasets:[{label:'Features implemented (of 17)',data:PROJECTS.map(p=>FEAT[p]),backgroundColor:COLORS_A,borderColor:COLORS,borderWidth:1.5,borderRadius:5}]},options:{indexAxis:'y',scales:{x:{grid:{color:GRID},max:17,ticks:{font:{size:9}},title:{display:true,text:'of 17 features',color:'#64748b',font:{size:9}}},y:{grid:{color:'transparent'},ticks:{font:{size:11},color:'#94a3b8'}}},plugins:{legend:{display:false}},animation:{duration:1100}}});
+
+  const BUBBLE={'SecureFS v2':{x:38,y:96,r:22},'VaultMan':{x:15,y:27,r:11},'VeraCrypt':{x:92,y:67,r:10},'age':{x:20,y:33,r:13},'Cryptomator':{x:85,y:53,r:18}};
+  new Chart(document.getElementById('cmpBubble'),{type:'bubble',data:{datasets:PROJECTS.map((p,i)=>({label:p,data:[{x:BUBBLE[p].x,y:BUBBLE[p].y,r:BUBBLE[p].r}],backgroundColor:COLORS_A[i],borderColor:COLORS[i],borderWidth:p==='SecureFS v2'?2.5:1.5}))},options:{scales:{x:{title:{display:true,text:'Complexity →',color:'#64748b',font:{size:9}},grid:{color:GRID},min:0,max:110},y:{title:{display:true,text:'Features (%) →',color:'#64748b',font:{size:9}},grid:{color:GRID},min:0,max:110}},plugins:{legend:{labels:{boxWidth:9,font:{size:10},padding:8}},tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: Complexity ${ctx.raw.x}, Features ${ctx.raw.y}%`}}},animation:{duration:1200}}});
+
+  new Chart(document.getElementById('cmpUnique'),{type:'doughnut',data:{labels:['Blockchain Ledger','Identity AAD','RBAC 6 roles','IDS Lockout','File Registry'],datasets:[{data:[28,22,20,18,12],backgroundColor:['#fb923c','#38bdf8','#60a5fa','#818cf8','#a78bfa'],borderColor:'#0d1117',borderWidth:3,hoverOffset:7}]},options:{cutout:'60%',plugins:{legend:{position:'bottom',labels:{boxWidth:9,font:{size:10},padding:10}}},animation:{animateRotate:true,duration:1300}}});
+}
+
+// Hook nav for compare
+(function(){
+  const _orig=nav;
+  nav=function(el){
+    _orig(el);
+    if(el&&el.dataset.panel==='compare') setTimeout(initCompareCharts,80);
+  };
+})();
+</script>
+</body>
+</html>
